@@ -15,11 +15,3 @@ PRESENTATION.md
 Submittable.md
 .vscode
 .idea
-# Not needed at runtime
-tests
-docs
-demo_runner.py
-requirements-dev.txt
-.env.example
-.gitattributes
-README.md

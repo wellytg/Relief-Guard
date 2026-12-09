@@ -119,10 +119,15 @@ with gr.Blocks(title="ReliefGuard", fill_width=True) as app:
             from core.public_api import check_message
             gr.api(check_message, api_name="check_message")
 
+    import html
+    from core.runtime_status import log_status
+    _status = log_status()
+
     gr.HTML(
         '<div class="rg-footer">'
         "Demo messages are simulated. Real organisations appear only as verified examples."
         "</div>"
+        '<div class="rg-status">' + html.escape(_status) + '</div>'
     )
 
 if __name__ == "__main__":

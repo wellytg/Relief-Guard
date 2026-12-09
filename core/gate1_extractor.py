@@ -39,25 +39,23 @@ _VERIFIED_ORGS_PATH = os.path.join(_DATA_DIR, "verified_orgs.json")
 # ---------------------------------------------------------------------------
 
 def _build_pii_analyzer():
-    """Build the Presidio analyzer once. Model: RG_SPACY_MODEL if set; otherwise en_core_web_lg if installed (local),
-    else en_core_web_sm (the container image). Returns None if no model is installed, so strip_pii uses its
-    regex fallback; never downloads a model."""
+    """Build the Presidio analyzer once. Model order: RG_SPACY_MODEL if set and installed, then en_core_web_lg,
+    then en_core_web_sm. Returns None if none is installed, so strip_pii uses its regex fallback; never downloads
+    a model."""
     try:
+        import os
         import spacy
         from presidio_analyzer import AnalyzerEngine
         from presidio_analyzer.nlp_engine import NlpEngineProvider
 
-        model_name = os.environ.get("RG_SPACY_MODEL", "").strip()
-        if model_name:
-            if not spacy.util.is_package(model_name):
-                return None
-        else:
-            if spacy.util.is_package("en_core_web_lg"):
-                model_name = "en_core_web_lg"
-            elif spacy.util.is_package("en_core_web_sm"):
-                model_name = "en_core_web_sm"
-            else:
-                return None
+        env_model = os.environ.get("RG_SPACY_MODEL", "").strip()
+        candidates = []
+        for name in (env_model, "en_core_web_lg", "en_core_web_sm"):
+            if name and name not in candidates:
+                candidates.append(name)
+        model_name = next((n for n in candidates if spacy.util.is_package(n)), None)
+        if model_name is None:
+            return None
 
         provider = NlpEngineProvider(
             nlp_configuration={
