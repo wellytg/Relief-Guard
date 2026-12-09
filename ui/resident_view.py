@@ -681,6 +681,7 @@ def _build_map_and_panels(
     fresh_only: bool,
     claim_pin: Optional[dict] = None,
     nearest_site: Optional[dict] = None,
+    expand_map: bool = False,
 ) -> tuple[str, str, str, str]:
     """Return (triage_strip_html, map_html, nearby_sites_html, weather_html) for current filters."""
     lat, lon, loc_label = _resolve_location(zip_code, flood_zone_key)
@@ -729,6 +730,7 @@ def _build_map_and_panels(
             zoom=12,
             alert_geometries=alert_geometries,
             user_pin=user_pin,
+            height_px=780 if expand_map else 580,
         )
     except Exception:
         display_sites = []
@@ -750,11 +752,12 @@ def _on_zip_search(
     flood_zone_key: str,
     site_type: str,
     fresh_only: bool,
+    expand_map: bool = False,
 ) -> tuple[str, str, str, str, str]:
     """Auto-match flood zone for ZIP, refresh triage strip, map, proximity list, and weather."""
     matched_zone = _auto_match_zone(zip_code, flood_zone_key)
     triage_html, map_html, nearby_html, weather_html = _build_map_and_panels(
-        zip_code, matched_zone, site_type, fresh_only
+        zip_code, matched_zone, site_type, fresh_only, expand_map=expand_map
     )
     return matched_zone, triage_html, map_html, nearby_html, weather_html
 
@@ -764,18 +767,39 @@ def _on_refresh_map(
     flood_zone_key: str,
     site_type: str,
     fresh_only: bool,
+    expand_map: bool = False,
 ) -> tuple[str, str, str, str]:
-    return _build_map_and_panels(zip_code, flood_zone_key, site_type, fresh_only)
+    return _build_map_and_panels(zip_code, flood_zone_key, site_type, fresh_only, expand_map=expand_map)
+
+
+def _on_toggle_expand(
+    zip_code: str,
+    flood_zone_key: str,
+    site_type: str,
+    fresh_only: bool,
+    expand_map: bool,
+):
+    triage_html, map_html, nearby_html, weather_html = _build_map_and_panels(
+        zip_code, flood_zone_key, site_type, fresh_only, expand_map=expand_map
+    )
+    return (
+        gr.update(visible=not bool(expand_map)),
+        triage_html,
+        map_html,
+        nearby_html,
+        weather_html,
+    )
 
 
 def _on_zone_change(
     flood_zone_key: str,
     site_type: str,
     fresh_only: bool,
+    expand_map: bool = False,
 ) -> tuple[str, str, str, str, str]:
     default_zip = _ZONE_DEFAULTS.get(flood_zone_key, _ZONE_DEFAULTS["lee_fl"])[0]
     triage_html, map_html, nearby_html, weather_html = _build_map_and_panels(
-        default_zip, flood_zone_key, site_type, fresh_only
+        default_zip, flood_zone_key, site_type, fresh_only, expand_map=expand_map
     )
     return default_zip, triage_html, map_html, nearby_html, weather_html
 
@@ -788,6 +812,7 @@ def _on_submit(
     site_type: str,
     fresh_only: bool,
     live_lookup: bool,
+    expand_map: bool = False,
 ) -> tuple[str, str, str, str, str]:
     user_lat, user_lon, _ = _resolve_location(zip_code, flood_zone_key)
 
@@ -869,6 +894,7 @@ def _on_submit(
         fresh_only=fresh_only,
         claim_pin=claim_pin,
         nearest_site=nearest_site,
+        expand_map=expand_map,
     )
     return verdict_html, triage_html, map_html, nearby_html, weather_html
 
@@ -931,6 +957,13 @@ def build() -> None:
     # ── Step 2: Top-Level ZIP Status & Nearest Help Strip ──
     triage_strip_html = gr.HTML(value=init_triage_html, label="Active Alerts & Nearest Help")
 
+    # ── Map Size Control Row ──
+    with gr.Row():
+        expand_map_cb = gr.Checkbox(
+            label="⛶ Expand Map Full-Width (Tall 780px) — or use the ⛶ Fullscreen button on the map, or drag the bottom-right corner",
+            value=False,
+        )
+
     # ── Step 3: Interactive Map (left) + Proximity List & Weather Details (right) ──
     with gr.Row():
         with gr.Column(scale=7):
@@ -939,7 +972,7 @@ def build() -> None:
                 elem_classes=["rg-map-wrap"],
                 label="Verified Aid & Threat Map",
             )
-        with gr.Column(scale=4):
+        with gr.Column(scale=4, visible=True) as sidebar_col:
             nearby_sites_html = gr.HTML(value=init_nearby_html, label="Nearby Verified Aid")
             weather_html = gr.HTML(value=init_weather_html, label="Weather & Flood Advisory")
 
@@ -1029,27 +1062,32 @@ def build() -> None:
 
     update_map_btn.click(
         fn=_on_zip_search,
-        inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb],
+        inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb, expand_map_cb],
         outputs=[flood_zone_dd, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
     zip_input.submit(
         fn=_on_zip_search,
-        inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb],
+        inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb, expand_map_cb],
         outputs=[flood_zone_dd, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
     site_type_dd.change(
         fn=_on_refresh_map,
-        inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb],
+        inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb, expand_map_cb],
         outputs=[triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
     fresh_only_cb.change(
         fn=_on_refresh_map,
-        inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb],
+        inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb, expand_map_cb],
         outputs=[triage_strip_html, map_html, nearby_sites_html, weather_html],
+    )
+    expand_map_cb.change(
+        fn=_on_toggle_expand,
+        inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb, expand_map_cb],
+        outputs=[sidebar_col, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
     flood_zone_dd.change(
         fn=_on_zone_change,
-        inputs=[flood_zone_dd, site_type_dd, fresh_only_cb],
+        inputs=[flood_zone_dd, site_type_dd, fresh_only_cb, expand_map_cb],
         outputs=[zip_input, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
 
@@ -1063,6 +1101,7 @@ def build() -> None:
             site_type_dd,
             fresh_only_cb,
             live_lookup_cb,
+            expand_map_cb,
         ],
         outputs=[result_html, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )

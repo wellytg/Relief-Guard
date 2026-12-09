@@ -294,8 +294,17 @@ html, body, .gradio-container, .gradio-container .main, .gradio-container .wrap 
 .rg-map-wrap {
   border: 1px solid var(--rg-border);
   border-radius: 4px;
-  overflow: hidden;
+  overflow: auto;
+  resize: vertical;
+  min-height: 540px;
+  max-height: 90vh;
   background: #1c1c1c;
+}
+
+.rg-map-wrap iframe {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 540px !important;
 }
 
 /* ── Segmented score bar ────────────────────────────────────────────────── */

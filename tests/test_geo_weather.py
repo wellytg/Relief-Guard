@@ -276,3 +276,17 @@ class TestZipFirstTriage:
         assert _alert_event_color("Tornado Warning", "Extreme") == "#da1e28"
         assert _alert_event_color("Hurricane Warning", "Severe") == "#8a3ffc"
         assert _alert_event_color("Flash Flood Warning", "Severe") == "#0f62fe"
+
+    def test_expandable_map_and_fullscreen_control(self):
+        from ui.resident_view import _on_toggle_expand
+
+        html_out = build_aid_and_risk_map(sites=load_sites(), height_px=780)
+        decoded = html.unescape(html_out).replace("\\u0026", "&")
+        assert "height:780px;" in html_out
+        assert 'allowfullscreen="true"' in html_out
+        assert "Expand map to full screen" in decoded
+
+        with patch("ui.weather_feed.requests.get", side_effect=requests.exceptions.ConnectionError("offline")):
+            sidebar_upd, _, map_expanded, _, _ = _on_toggle_expand("33901", "lee_fl", "All", False, True)
+        assert sidebar_upd["visible"] is False
+        assert "height:780px;" in map_expanded

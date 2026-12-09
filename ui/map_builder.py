@@ -34,7 +34,7 @@ import html
 from typing import Optional
 
 import folium
-from folium.plugins import FloatImage, HeatMap
+from folium.plugins import FloatImage, Fullscreen, HeatMap
 
 
 _OSM_TILES = "OpenStreetMap"
@@ -363,6 +363,22 @@ def _add_user_pin(target: folium.Map | folium.FeatureGroup, user_pin: dict) -> N
     ).add_to(target)
 
 
+def _render_map_html(fmap: folium.Map, height_px: int = 580) -> str:
+    """Render Folium HTML with explicit height and allowfullscreen iframe attribute."""
+    raw_html = fmap._repr_html_()  # type: ignore[attr-defined]
+    raw_html = raw_html.replace(
+        "padding-bottom:60%;",
+        f"height:{int(height_px)}px;min-height:420px;",
+        1,
+    )
+    raw_html = raw_html.replace(
+        "<iframe ",
+        '<iframe allowfullscreen="true" webkitallowfullscreen="true" mozallowfullscreen="true" ',
+        1,
+    )
+    return raw_html
+
+
 def build_aid_and_risk_map(
     sites: list[dict],
     flood_zones: Optional[list[dict]] = None,
@@ -374,6 +390,7 @@ def build_aid_and_risk_map(
     zoom: int = _DEFAULT_ZOOM,
     alert_geometries: Optional[list[dict]] = None,
     user_pin: Optional[dict] = None,
+    height_px: int = 580,
 ) -> str:
     """
     Build the unified map-first Folium HTML with toggleable layers:
@@ -453,10 +470,16 @@ def build_aid_and_risk_map(
                 continue
         claims_group.add_to(fmap)
 
+    Fullscreen(
+        position="topleft",
+        title="Expand map to full screen",
+        title_cancel="Exit full screen",
+        force_separate_button=True,
+    ).add_to(fmap)
     folium.LayerControl(collapsed=False).add_to(fmap)
     fmap.get_root().html.add_child(folium.Element(_legend_html(show_claims=has_claims)))
 
-    return fmap._repr_html_()  # type: ignore[attr-defined]
+    return _render_map_html(fmap, height_px=height_px)
 
 
 # ---------------------------------------------------------------------------
