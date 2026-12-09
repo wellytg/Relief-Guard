@@ -345,7 +345,7 @@ def score(bundle: SignalBundle) -> ConfidenceVector:
 
     # 2. Live call
     try:
-        prompt = build_prompt(bundle)
+        prompt = build_prompt(bundle, sites=_nearest_sites(bundle.get("location_hint")))
         backend = _get_backend()
 
         if backend == "watsonx":
@@ -383,3 +383,18 @@ def score(bundle: SignalBundle) -> ConfidenceVector:
             gate2_error=True,
             from_cache=False,
         )
+
+def _nearest_sites(location_hint: Optional[str], limit: int = 6) -> Optional[list[dict]]:
+    """Return the verified sites nearest to a 5-digit ZIP hint, or None to use the default list."""
+    if not location_hint or not (location_hint := location_hint.strip()) or len(location_hint) != 5:
+        return None
+    try:
+        from ui.geocoder import geocode
+        from ui.site_manager import load_sites, rank_sites_by_proximity
+        point = geocode(location_hint)
+        if not point:
+            return None
+        ranked = rank_sites_by_proximity(float(point["lat"]), float(point["lon"]), load_sites())
+        return ranked[:limit] or None
+    except Exception:
+        return None

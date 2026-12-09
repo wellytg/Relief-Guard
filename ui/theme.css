@@ -609,3 +609,130 @@ html, body, .gradio-container, .gradio-container .main, .gradio-container .wrap 
   padding: 1px 5px;
   border-radius: 3px;
 }
+
+/* Branded header (feature-addition) */
+.rg-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 22px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid #1f3b5c;
+  background: radial-gradient(circle at 12% 30%, rgba(255,140,0,0.18), transparent 38%), linear-gradient(135deg, #07142a 0%, #0b1f3a 55%, #071a2e 100%);
+  box-shadow: 0 0 24px rgba(0,229,255,0.12);
+}
+
+.rg-brand-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.rg-brand-logo {
+  height: 104px;
+  width: auto;
+  filter: drop-shadow(0 0 14px rgba(255,140,0,0.55));
+  image-rendering: auto;
+}
+
+.rg-wordmark {
+  font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  font-weight: 800;
+  font-style: italic;
+  font-size: 2.7rem;
+  line-height: 1;
+  letter-spacing: -0.5px;
+}
+
+.rg-wm-relief {
+  color: #ffffff !important;
+  text-shadow: 0 0 10px rgba(255,140,0,0.45);
+}
+
+.rg-wm-guard {
+  background: linear-gradient(90deg, #19e6c1, #00c8ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  text-shadow: none;
+}
+
+.rg-wm-swoosh {
+  height: 4px;
+  width: 150px;
+  margin: 6px 0 10px 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #ff8c00, rgba(255,140,0,0));
+}
+
+.rg-brand-pill {
+  display: inline-block;
+  padding: 5px 16px;
+  border: 2px solid #19e6c1;
+  border-radius: 999px;
+  color: #e8f6ff !important;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  box-shadow: 0 0 12px rgba(25,230,193,0.35);
+}
+
+.rg-brand-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.rg-brand-chip {
+  padding: 4px 10px;
+  border: 1px solid #1f6f8b;
+  border-radius: 8px;
+  background: rgba(10,40,70,0.7);
+  color: #cfefff !important;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.rg-brand-hero {
+  height: 200px;
+  width: auto;
+  border-radius: 8px;
+  border: 1px solid #1f3b5c;
+  box-shadow: 0 0 18px rgba(0,200,255,0.25);
+}
+
+@media (max-width: 900px) {
+  .rg-brand-hero {
+    display: none;
+  }
+  .rg-wordmark {
+    font-size: 2rem;
+  }
+}
+
+/* Scam type chips (feature-addition) */
+.rg-scamtype {
+  display: inline-block;
+  padding: 6px 10px;
+  border: 1px solid #da1e28;
+  border-left: 4px solid #fa4d56;
+  border-radius: 6px;
+  background: rgba(218,30,40,0.12);
+  color: #ffd7d9 !important;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  max-width: 320px;
+}
+
+.rg-scamtype b {
+  color: #ffffff !important;
+}
+
+.rg-scamtype-why {
+  color: #ffb3b8 !important;
+  font-size: 0.74rem;
+}

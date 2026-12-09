@@ -617,6 +617,7 @@ def _render_result(result: dict, nearest_site: dict | None = None) -> str:
     audit_ref = html.escape(str(result.get("audit_ref") or ""))
     checks_html = render_check_matrix_html(result.get("checks") or [])
     signals_html = render_signal_chips_html(result.get("signals") or [], score)
+    scam_types_html = render_scam_types_html(result.get("scam_types") or [])
     bar_html = render_score_bar_html(score)
 
     return f"""
@@ -644,6 +645,12 @@ def _render_result(result: dict, nearest_site: dict | None = None) -> str:
   </div>
 
   {bar_html}
+  <div style="margin-top:12px;">
+    <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:#8d8d8d;margin-bottom:6px;">
+      Scam Types Found
+    </div>
+    {scam_types_html}
+  </div>
 
   <div style="margin-top:12px;padding:10px 12px;background:#1c1c1c;border:1px solid #3d3d3d;border-radius:4px;">
     <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;color:#8d8d8d;margin-bottom:4px;">
@@ -836,6 +843,25 @@ def _on_submit(
         )
         return empty_html, triage_html, map_html, nearby_html, weather_html
 
+    from core.input_check import check_input
+    _check = check_input(text or "", url or "")
+    if not _check["ok"]:
+        not_assessed_html = (
+            '<div class="rg-card">'
+            '<div class="rg-banner rg-banner-warn" style="margin-bottom:6px">'
+            f'<b>NOT ASSESSED</b> — {html.escape(_check["reason"])}'
+            "</div>"
+            '<div style="color:#a8a8a8;font-size:0.85rem;">'
+            "Tip: paste the full text of a relief, donation, shelter or aid message (copied from a text, email or post), "
+            "or a link. ReliefGuard is a prototype and only scores messages it can assess."
+            "</div></div>"
+        )
+        triage_html, map_html, nearby_html, weather_html = _build_map_and_panels(
+            zip_code, flood_zone_key, site_type, fresh_only
+        )
+        return not_assessed_html, triage_html, map_html, nearby_html, weather_html
+    text = _check["text"]
+
     result = _real_run(
         text=text,
         url=url or "",
@@ -888,6 +914,8 @@ def _on_submit(
         except Exception:
             pass
 
+    from core.scam_types import classify as _classify_scam_types
+    result["scam_types"] = _classify_scam_types(text, url or "", result.get("signals") or [], int(result["score"]))
     verdict_html = _render_result(result, nearest_site)
     claim_pin = {
         "lat": claim_lat,
@@ -1113,3 +1141,18 @@ def build() -> None:
         ],
         outputs=[result_html, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
+
+def render_scam_types_html(scam_types: list[dict]) -> str:
+    """Render the 'Scam types found' chips for the verdict card."""
+    if not scam_types:
+        return '<div style="font-size:0.82rem;color:#a8a8a8;">No known scam pattern found. Still check the sender before acting.</div>'
+    else:
+        import html
+        chips = ''.join(
+            f'<span class="rg-scamtype" title="{html.escape(t["reason"])}">'
+            f'{t["icon"]} <b>{html.escape(t["label"])}</b><br>'
+            f'<span class="rg-scamtype-why">{html.escape(t["reason"])}</span>'
+            '</span>'
+            for t in scam_types
+        )
+        return f'<div style="display:flex;flex-wrap:wrap;gap:8px;">{chips}</div>'
