@@ -40,9 +40,8 @@ def granite_label() -> str:
     """
     backend = gate2_model._get_backend()
     if backend == "watsonx":
-        if os.environ.get("WATSONX_API_KEY") and os.environ.get("WATSONX_PROJECT_ID"):
-            return "watsonx"
-        return "unavailable (watsonx credentials not set)"
+        from core import watsonx_check
+        return watsonx_check.label()
     if backend == "ollama":
         try:
             urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=1)

@@ -120,23 +120,42 @@ with gr.Blocks(title="ReliefGuard", fill_width=True) as app:
             gr.api(check_message, api_name="check_message")
 
     import html
-    from core.runtime_status import log_status
+    from core import watsonx_check
+    from core.runtime_status import log_status, status_line
+    watsonx_check.start_background_check()   # one real watsonx call in a background thread; result is cached
     _status = log_status()
+
+    def _status_html():
+        return '<div class="rg-status">' + html.escape(status_line()) + '</div>'
+
+    def _recheck():
+        watsonx_check.run_check()
+        return _status_html()
 
     gr.HTML(
         '<div class="rg-footer">'
         "Demo messages are simulated. Real organisations appear only as verified examples."
         "</div>"
-        '<div class="rg-status">' + html.escape(_status) + '</div>'
     )
+    with gr.Row(elem_classes=["rg-status-row"]):
+        status_html = gr.HTML(value=_status_html())
+        recheck_btn = gr.Button("Re-check", size="sm", scale=0, min_width=90)
+    recheck_btn.click(fn=_recheck, outputs=[status_html])
+    app.load(fn=_status_html, outputs=[status_html])   # reads the cached result; no new watsonx call
 
 if __name__ == "__main__":
+    import uvicorn
+    from fastapi import FastAPI
+    from core.runtime_status import pii_model_label
+
     server_name = os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1")
     server_port = int(os.environ.get("PORT") or os.environ.get("GRADIO_SERVER_PORT", "7860"))
-    app.launch(
-        server_name=server_name,
-        server_port=server_port,
-        theme=_CARBON_THEME,
-        favicon_path=str(_ASSETS / "favicon.png"),
-        css=_CSS,
-    )
+    api = FastAPI()
+
+    @api.get("/health")
+    def health():
+        # JSON status for monitoring; never contains credentials
+        return {"status_line": status_line(), "pii": pii_model_label(), "watsonx": watsonx_check.get_state()}
+
+    api = gr.mount_gradio_app(api, app, path="/", theme=_CARBON_THEME, favicon_path=str(_ASSETS / "favicon.png"), css=_CSS)
+    uvicorn.run(api, host=server_name, port=server_port)

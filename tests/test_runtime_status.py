@@ -26,11 +26,16 @@ def test_watsonx_label_never_shows_credentials(monkeypatch):
     monkeypatch.setattr(gate2_model, "_get_backend", lambda: "watsonx")
     monkeypatch.setenv("WATSONX_API_KEY", "SECRET-KEY-123")
     monkeypatch.setenv("WATSONX_PROJECT_ID", "proj-456")
-    assert rs.granite_label() == "watsonx"
+    from core import watsonx_check
+    watsonx_check._reset_for_tests()
+    watsonx_check.run_check(call=lambda: None)
+    assert rs.granite_label().startswith("watsonx OK")
     line = rs.status_line()
     assert "SECRET-KEY-123" not in line and "proj-456" not in line
     monkeypatch.delenv("WATSONX_API_KEY")
-    assert rs.granite_label().startswith("unavailable")
+    watsonx_check.run_check(call=lambda: None)
+    assert rs.granite_label().startswith("watsonx FAILED, key missing")
+    watsonx_check._reset_for_tests()
 
 
 def test_ollama_down_is_unavailable(monkeypatch):
