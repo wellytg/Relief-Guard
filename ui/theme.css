@@ -882,3 +882,15 @@ input[type="checkbox"]:not(:checked), input[type="radio"]:not(:checked) {
   font-weight: 700 !important;
   font-size: 1rem !important;
 }
+
+/* Runtime status line (PII model, Granite backend) */
+.rg-status {
+  text-align: center;
+  font-size: 0.75rem;
+  color: #8d8d8d;
+  font-family: "IBM Plex Mono", monospace;
+  margin-top: 4px;
+}
+
+/* Footer status row with Re-check button */
+.rg-status-row { justify-content: center !important; align-items: center !important; gap: 8px !important; }
