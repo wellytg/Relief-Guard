@@ -6,7 +6,6 @@ requests>=2.31
 python-whois>=0.8
 tldextract>=5.1
 python-dotenv>=1.0
-pytest>=7.4
 pgeocode>=0.4
 folium>=0.15
 typing-extensions>=4.5
