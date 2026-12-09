@@ -601,3 +601,11 @@ html, body, .gradio-container, .gradio-container .main, .gradio-container .wrap 
   border-radius: 4px;
   padding: 14px;
 }
+
+/* Inline code readable on dark theme (P0-3) */
+.gradio-container :not(pre) > code {
+  background: #262626 !important;
+  color: #f4f4f4 !important;
+  padding: 1px 5px;
+  border-radius: 3px;
+}

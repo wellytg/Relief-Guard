@@ -264,3 +264,32 @@ def apply_status_change(
         f"Check-in reset to 0 min."
     )
     return {"allowed": True, "message": msg, "site": site}
+
+STALE_TRAVEL_WARNING = "Stale: do not travel here until you re-verify by phone."
+
+def format_checkin(site: dict) -> str:
+    """
+    Return "Last check-in: <relative> (<clock>)" where
+    - relative is "just now" for 0 minutes, "<m>m ago" under 60 minutes, "<h>h <m>m ago" for 60 minutes or more (e.g. 540 -> "9h 0m ago");
+    - clock is the local wall-clock time of the check-in (datetime.now() minus the minutes) formatted with strftime("%I:%M %p").lstrip("0").
+    If checkin_minutes_ago is missing or None, return "Last check-in: unknown".
+    """
+    from datetime import datetime, timedelta
+
+    checkin_minutes_ago = site.get("checkin_minutes_ago")
+    if checkin_minutes_ago is None:
+        return "Last check-in: unknown"
+
+    checkin_time = datetime.now() - timedelta(minutes=checkin_minutes_ago)
+    relative = ""
+    if checkin_minutes_ago == 0:
+        relative = "just now"
+    elif checkin_minutes_ago < 60:
+        relative = f"{checkin_minutes_ago}m ago"
+    else:
+        hours = checkin_minutes_ago // 60
+        minutes = checkin_minutes_ago % 60
+        relative = f"{hours}h {minutes}m ago"
+
+    clock = checkin_time.strftime("%I:%M %p").lstrip("0")
+    return f"Last check-in: {relative} ({clock})"

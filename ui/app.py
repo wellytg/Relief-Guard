@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
 import gradio as gr
-from ui import coordinator_view, resident_view
+from ui import coordinator_view, resident_view, suggest_view
 
 _CSS = (pathlib.Path(__file__).parent / "theme.css").read_text(encoding="utf-8")
 
@@ -88,8 +88,10 @@ with gr.Blocks(title="ReliefGuard", fill_width=True) as app:
     with gr.Tabs():
         with gr.TabItem("🗺️ Aid Map & Scam Scanner"):
             resident_view.build()
+            suggest_view.build_submit_form()
         with gr.TabItem("🛡️ Threat Feed & Shelter Gate"):
             coordinator_view.build()
+            suggest_view.build_moderation_queue()
 
     gr.HTML(
         '<div class="rg-footer">'

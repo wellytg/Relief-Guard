@@ -31,6 +31,7 @@ try:
         get_live_sites,
         load_report_clusters,
         reset_store,
+        format_checkin,
     )
     _MAP_AVAILABLE = True
 except ImportError:
@@ -233,7 +234,7 @@ def _render_site_status_html(sites: list[dict]) -> str:
             f'<td style="font-weight:600">{name}</td>'
             f'<td class="rg-mono" style="color:#78a9ff">{mgr}</td>'
             f'<td style="font-weight:700;color:{s_color}">{status}</td>'
-            f'<td><span class="rg-freshness-badge {f_cls}">{f.upper()} · {minutes}m</span></td>'
+            f'<td><span class="rg-freshness-badge {f_cls}">{f.upper()} · {html.escape(format_checkin(s))}</span></td>'
             "</tr>"
         )
     return (
@@ -302,6 +303,16 @@ def build() -> None:
     """Render the Threat Feed & Shelter Gate tab."""
     demo_items = _load_demo_items()
     init_rows = _initial_table_rows(demo_items)
+    init_results: dict[str, dict] = {}
+    init_inspect_id = ""
+    try:
+        _pre_rows, init_results = _scan_with_details(demo_items)
+        init_rows = _attach_action_column(
+            [[r[0], r[1], "DEMO (preloaded)", r[3], r[4]] for r in _pre_rows], {}
+        )
+        init_inspect_id = next((r[0] for r in _pre_rows if "FLAGGED" in str(r[4])), "")
+    except Exception:
+        init_results = {}
     live_sites = get_live_sites() if _MAP_AVAILABLE else []
     site_choices = [
         (f"{s['name']} ({s['id']}, owner: {s['manager_id']})", s["id"])
@@ -310,7 +321,7 @@ def build() -> None:
 
     # Session states
     rows_state = gr.State(init_rows)
-    results_state = gr.State({})
+    results_state = gr.State(init_results)
     decisions_state = gr.State({})
     perm_log_state = gr.State([])
 
@@ -346,12 +357,12 @@ def build() -> None:
                 wrap=True,
             )
             inspector_html = gr.HTML(
-                value=_render_claim_inspector_html("", demo_items, {}, {}),
+                value=_render_claim_inspector_html(init_inspect_id, demo_items, init_results, {}),
                 label="Claim Inspector",
             )
         with gr.Column(scale=5):
             map_html = gr.HTML(
-                value=_build_coordinator_threat_map(demo_items, {}),
+                value=_build_coordinator_threat_map(demo_items, init_results),
                 elem_classes=["rg-map-wrap"],
                 label="Coordinator Threat & Site Map",
             )

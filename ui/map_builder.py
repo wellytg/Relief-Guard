@@ -123,6 +123,7 @@ def _legend_html(show_claims: bool = True, show_multi_hazard: bool = True) -> st
 # ---------------------------------------------------------------------------
 
 def _add_site_circle(target: folium.Map | folium.FeatureGroup, site: dict) -> None:
+    from ui.site_manager import format_checkin, STALE_TRAVEL_WARNING
     color = _freshness_color(site)
     f = _freshness(site)
     stale = f == "stale"
@@ -149,7 +150,7 @@ def _add_site_circle(target: folium.Map | folium.FeatureGroup, site: dict) -> No
         if caps
         else ""
     )
-    stale_note = "<br><b>&#9888;&#65039; Call before going</b>" if stale else ""
+    stale_note = "<br><b>&#9888;&#65039; " + html.escape(STALE_TRAVEL_WARNING) + "</b>" if stale else ""
 
     popup_html = (
         f"<b>{name}</b><br>"
@@ -160,7 +161,7 @@ def _add_site_circle(target: folium.Map | folium.FeatureGroup, site: dict) -> No
         f"Status: {status}<br>"
         f"{caps_txt}"
         f"{distance_line}"
-        f"Last check-in: {minutes} min ago ({fresh_label})<br>"
+        f"{html.escape(format_checkin(site))} ({fresh_label})<br>"
         f"Confirmed by: {confirmations} people"
         f"{stale_note}"
         f"<br><a href='{directions_url}' target='_blank' rel='noopener noreferrer'><b>&#128205; Directions</b></a>"
@@ -363,9 +364,12 @@ def _add_user_pin(target: folium.Map | folium.FeatureGroup, user_pin: dict) -> N
     ).add_to(target)
 
 
+import re
+
 def _render_map_html(fmap: folium.Map, height_px: int = 580) -> str:
     """Render Folium HTML with explicit height and allowfullscreen iframe attribute."""
     raw_html = fmap._repr_html_()  # type: ignore[attr-defined]
+    raw_html = re.sub(r'<span style="color:#565656">Make this Notebook Trusted to load map: File -> Trust Notebook</span>', '', raw_html)
     raw_html = raw_html.replace(
         "padding-bottom:60%;",
         f"height:{int(height_px)}px;min-height:420px;",

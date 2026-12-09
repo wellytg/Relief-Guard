@@ -89,6 +89,8 @@ try:
         load_report_clusters,
         rank_sites_by_proximity,
         record_live_report,
+        format_checkin,
+        STALE_TRAVEL_WARNING,
     )
     from ui.weather_feed import get_weather_advisory
     _MAP_AVAILABLE = True
@@ -453,7 +455,7 @@ def _render_zip_triage_strip(
                 f'<div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.04em;color:#8d8d8d;">{title_prefix}</div>'
                 f'<div style="font-weight:700;font-size:0.95rem;color:#F4F4F4;margin:2px 0;">{s_name}</div>'
                 f'<div style="font-size:0.8rem;color:#c6c6c6;">'
-                f'<span class="rg-mono" style="color:#42be65;font-weight:700;">{dist_txt}</span> · Checked in {mins}m ago'
+                f'<span class="rg-mono" style="color:#42be65;font-weight:700;">{dist_txt}</span> · {html.escape(format_checkin(site))}'
                 f"</div>"
                 f'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:0.8rem;">'
                 f'<a href="{dir_url}" target="_blank" rel="noopener noreferrer" style="color:#78a9ff;font-weight:600;text-decoration:underline;">🧭 Directions (Google Maps)</a>'
@@ -509,6 +511,11 @@ def _render_nearby_sites_html(sites: list[dict], location_label: str) -> str:
             fresh_cls, fresh_txt = "rg-freshness-ageing", f"AGEING · {minutes}m ago"
         else:
             fresh_cls, fresh_txt = "rg-freshness-stale", f"STALE · {minutes}m ago (call first)"
+        stale_warn = (
+            f'<span style="color:#fa4d56;font-weight:700;">⚠️ {html.escape(STALE_TRAVEL_WARNING)}</span> '
+            if fresh == "stale"
+            else ""
+        )
 
         status_color = "#42be65" if status == "OPEN" else ("#f1c21b" if status in ("FULL", "LIMITED") else "#fa4d56")
 
@@ -523,9 +530,10 @@ def _render_nearby_sites_html(sites: list[dict], location_label: str) -> str:
             f'<span class="rg-freshness-badge {fresh_cls}">{fresh_txt}</span>'
             "</div>"
             f'<div class="rg-site-meta">'
+            f'<b>🕒 {html.escape(format_checkin(site))}</b><br>'
             f"📍 {address}<br>"
             f"📞 {phone_html} · Capacity: {capacity} · "
-            f'<a href="{dir_url}" target="_blank" rel="noopener noreferrer" style="color:#78a9ff;font-weight:600;text-decoration:underline;">Directions ↗</a>'
+            f'{stale_warn}<a href="{dir_url}" target="_blank" rel="noopener noreferrer" style="color:#78a9ff;font-weight:600;text-decoration:underline;">Directions ↗</a>'
             f"{_format_capabilities_html(site)}"
             "</div>"
             "</div>"
