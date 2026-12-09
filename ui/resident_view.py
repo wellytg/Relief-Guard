@@ -1078,6 +1078,13 @@ def build() -> None:
                 ),
                 label="Scan Verdict",
             )
+            copy_box = gr.Textbox(
+                label="📋 Copy this result to share (plain text)",
+                lines=6,
+                max_lines=14,
+                interactive=False,
+                buttons=["copy"],
+            )
 
     with gr.Accordion("ℹ️ How IBM Granite Works & Future Scale Roadmap", open=False):
         gr.Markdown(
@@ -1163,7 +1170,7 @@ def build() -> None:
             contacts_radio,
         ],
         outputs=[result_html, triage_strip_html, map_html, nearby_sites_html, weather_html],
-    )
+    ).then(fn=verdict_to_text, inputs=[result_html], outputs=[copy_box])
 
 def render_scam_types_html(scam_types: list[dict]) -> str:
     """Render the 'Scam types found' chips for the verdict card."""
@@ -1194,3 +1201,21 @@ def _on_advice(hazard_key: str, question: str) -> str:
         return render_advisory_html(hazard_key)
     result = ask(hazard_key, question)
     return render_advisory_html(hazard_key, result.get("ai_answer"), result.get("error"))
+
+def verdict_to_text(verdict_html: str) -> str:
+    """Turn the rendered verdict card into plain text a person can copy and share."""
+    import html as _html, re as _re
+    if not (verdict_html or "").strip() or "Enter a message or URL" in verdict_html: return ""
+    t = _re.sub(r'<style.*?</style>|<script.*?</script>', '', verdict_html, flags=_re.DOTALL | _re.IGNORECASE)
+    t = _re.sub(r"<li[^>]*>", "\n- ", t, flags=_re.IGNORECASE)
+    t = _re.sub(r"</(div|li|p|h[1-6]|tr|span|b)>|<br\s*/?>", "\n", t, flags=_re.IGNORECASE)
+    t = _re.sub(r"<[^>]+>", "", t)
+    t = _html.unescape(t)
+    lines = [line.strip() for line in t.splitlines() if line.strip()]
+    lines = [lines[i] for i in range(len(lines)) if i == 0 or lines[i] != lines[i-1]]
+    _drop = ("Ref:", "0 (Scam)", "100 (Verified)", "Threat Intelligence Verdict & Policy Check Matrix")
+    lines = [line for line in lines if line and not line.isdigit() and not line.startswith(_drop)]
+    body = "\n".join(lines)
+    if len(body) > 1500:
+        body = body[:1500].rstrip() + " ..."
+    return "ReliefGuard check (prototype, verify independently)\n\n" + body + "\n\nIf life is in danger, call 911. Report scams: https://reportfraud.ftc.gov/"
