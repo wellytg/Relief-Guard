@@ -828,6 +828,7 @@ def _on_submit(
     fresh_only: bool,
     live_lookup: bool,
     expand_map: bool = False,
+    in_contacts: str = "Not sure",
 ) -> tuple[str, str, str, str, str]:
     user_lat, user_lon, _ = _resolve_location(zip_code, flood_zone_key)
 
@@ -870,6 +871,8 @@ def _on_submit(
         user_lon=user_lon,
         live_lookup=live_lookup,
     )
+    from core.sender_check import apply_sender_context
+    result = apply_sender_context(result, in_contacts)
     score = int(result["score"])
     hard_floored = bool(result.get("hard_floored", False))
     status = status_label(score, hard_floored)
@@ -1037,6 +1040,11 @@ def build() -> None:
                 label="Live WHOIS / Redirect Check (falls back with note if offline)",
                 value=True,
             )
+            contacts_radio = gr.Radio(
+                choices=["Not sure", "Yes", "No"],
+                value="Not sure",
+                label="Is the sender in your contacts? (not stored)",
+            )
             with gr.Row():
                 preset_fake_sh = gr.Button("Scam: Fake Second Harvest", variant="secondary", size="sm")
                 preset_fake_fema = gr.Button("Scam: Fake FEMA Payout", variant="secondary", size="sm")
@@ -1138,6 +1146,7 @@ def build() -> None:
             fresh_only_cb,
             live_lookup_cb,
             expand_map_cb,
+            contacts_radio,
         ],
         outputs=[result_html, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
