@@ -40,3 +40,17 @@ def test_card_shows_scam_types_section():
 
 def test_empty_types_message_escapes_nothing_bad():
     assert "No known scam pattern" in render_scam_types_html([])
+
+
+def test_link_chip_not_shown_for_verified_official_link():
+    from core.scam_types import classify as _c
+    keys = [x["key"] for x in _c("Red Cross shelter at redcross.org", "https://www.redcross.org/x",
+                                 ["(code) verified organisation on its own domain"], 100)]
+    assert "link" not in keys
+
+
+def test_link_chip_shown_for_raw_ip_and_lookalike_signals():
+    from core.scam_types import classify as _c
+    for sig in ("(code) link is a raw IP address, not a named website",
+                "(code) lookalike of official site redcross.org (redcross-relief.net)"):
+        assert "link" in [x["key"] for x in _c("see http://x.example/a", "", [sig], 70)]
