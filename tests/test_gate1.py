@@ -407,3 +407,12 @@ class TestV2StructuredChecksAndLiveLookup:
         assert bundle["live_lookup_note"] is not None
         assert "whois" in bundle["live_lookup_note"].lower()
         assert bundle["redirects_to"] == "https://ghcf.org/flood-relief"
+
+    def test_storm_contractor_deposit_red_flag(self):
+        raw: RawInput = {
+            "id": "live_storm_contractor",
+            "text": "Tornado cleanup crew in 73160! Pay $450 roof repair deposit before sunset.",
+            "url": "http://ok-storm-repair-now.info/pay",
+        }
+        bundle = extract(raw)
+        assert any("storm repair or debris cleanup" in f for f in bundle["red_flags"])

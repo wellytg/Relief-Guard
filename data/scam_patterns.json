@@ -69,5 +69,19 @@
     "signal": "urgency_pressure",
     "weight": 0.65,
     "keywords": ["@gmail.com", "@yahoo.com", "@hotmail.com", "@outlook.com"]
+  },
+  {
+    "pattern_id": "FAKE_CONTRACTOR_DEPOSIT",
+    "description": "Demands upfront cash/Zelle/wire deposit for tornado or hurricane roof/debris cleanup",
+    "signal": "urgency_pressure",
+    "weight": 0.9,
+    "keywords": ["roof repair deposit", "tree removal deposit", "debris cleanup upfront", "storm chaser contractor"]
+  },
+  {
+    "pattern_id": "FAKE_INSURANCE_ADJUSTER",
+    "description": "Impersonates FEMA or storm insurance adjuster requesting SSN, policy, or bank details",
+    "signal": "impersonation",
+    "weight": 0.95,
+    "keywords": ["storm adjuster", "insurance payout claim", "inspection fee", "policy verification link"]
   }
 ]

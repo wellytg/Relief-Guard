@@ -203,7 +203,14 @@ _PREMIUM_RATE_RE = re.compile(r"\+?1[\s\-]?900[\s\-]?\d", re.IGNORECASE)
 _CREDENTIAL_HARVEST_RE = re.compile(
     r"\b(bank\s*details?|account\s*number|routing\s*number|confirm\s*identity|"
     r"social\s*security|ssn|verify\s*your\s*identity|identity\s*to\s*claim|"
-    r"bank\s*account\s*to\s*receive|provide\s*your\s*bank)\b",
+    r"bank\s*account\s*to\s*receive|provide\s*your\s*bank|"
+    r"inspection\s*fee|policy\s*verification\s*link)\b",
+    re.IGNORECASE,
+)
+# Storm-contractor / debris-removal upfront deposit fraud
+_CONTRACTOR_DEPOSIT_RE = re.compile(
+    r"\b(roof\s*repair\s*deposit|tree\s*removal\s*deposit|debris\s*cleanup\s*upfront|"
+    r"upfront\s*deposit\s*for\s*(?:roof|debris|tree|storm)|storm\s*chaser\s*contractor)\b",
     re.IGNORECASE,
 )
 
@@ -277,9 +284,13 @@ def compute_red_flags(
     if _PREMIUM_RATE_RE.search(raw_text):
         flags.append("(code) premium-rate phone number (+1-900)")
 
-    # 3. Credential harvesting
+    # 3. Credential harvesting / fake adjuster fees
     if _CREDENTIAL_HARVEST_RE.search(raw_text):
-        flags.append("(code) asks for bank details or identity to claim aid")
+        flags.append("(code) asks for bank details, adjuster fee, or identity to claim aid")
+
+    # 3b. Storm contractor upfront deposit scam
+    if _CONTRACTOR_DEPOSIT_RE.search(raw_text):
+        flags.append("(code) demands upfront deposit for storm repair or debris cleanup")
 
     # 4. New domain (< 30 days)
     if domain_age_days is not None and domain_age_days < 30:

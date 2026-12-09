@@ -11,7 +11,8 @@
     "checkin_minutes_ago": 35,
     "confirmations": 3,
     "capacity": 120,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["backup_power", "accessible"]
   },
   {
     "id": "shelter_b",
@@ -25,7 +26,8 @@
     "checkin_minutes_ago": 80,
     "confirmations": 4,
     "capacity": 200,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["storm_shelter", "backup_power", "accessible"]
   },
   {
     "id": "shelter_c",
@@ -39,7 +41,8 @@
     "checkin_minutes_ago": 250,
     "confirmations": 2,
     "capacity": 80,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["water"]
   },
   {
     "id": "food_d",
@@ -53,7 +56,8 @@
     "checkin_minutes_ago": 50,
     "confirmations": 5,
     "capacity": 500,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["water", "hot_meals"]
   },
   {
     "id": "food_e",
@@ -67,7 +71,8 @@
     "checkin_minutes_ago": 540,
     "confirmations": 1,
     "capacity": 100,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["water"]
   },
   {
     "id": "food_f",
@@ -81,7 +86,8 @@
     "checkin_minutes_ago": 95,
     "confirmations": 3,
     "capacity": 150,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["hot_meals", "backup_power"]
   },
   {
     "id": "ok_shelter_a",
@@ -95,7 +101,8 @@
     "checkin_minutes_ago": 40,
     "confirmations": 4,
     "capacity": 250,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["storm_shelter", "backup_power", "accessible"]
   },
   {
     "id": "ok_food_b",
@@ -109,7 +116,8 @@
     "checkin_minutes_ago": 65,
     "confirmations": 6,
     "capacity": 600,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["water", "hot_meals", "backup_power"]
   },
   {
     "id": "ok_shelter_c",
@@ -123,7 +131,8 @@
     "checkin_minutes_ago": 210,
     "confirmations": 2,
     "capacity": 140,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["storm_shelter", "backup_power"]
   },
   {
     "id": "ok_food_d",
@@ -137,6 +146,7 @@
     "checkin_minutes_ago": 85,
     "confirmations": 3,
     "capacity": 300,
-    "status": "open"
+    "status": "open",
+    "capabilities": ["water", "hot_meals"]
   }
 ]

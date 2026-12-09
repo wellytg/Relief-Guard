@@ -61,10 +61,34 @@
       },
       "properties": {
         "zone": "AE",
+        "hazard_type": "flood",
         "county": "Tulsa County",
         "state": "OK",
         "event": "Arkansas River / Tulsa Corridor",
         "description": "Illustrative flood zone (not FEMA data) — Arkansas River floodplain through Sand Springs and Tulsa."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-97.62, 35.31],
+            [-97.35, 35.37],
+            [-97.34, 35.40],
+            [-97.61, 35.34],
+            [-97.62, 35.31]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "EF-TRACK",
+        "hazard_type": "tornado_track",
+        "county": "Cleveland / Oklahoma County",
+        "state": "OK",
+        "event": "Illustrative Tornado Damage Corridor (Moore–South OKC)",
+        "description": "Illustrative tornado damage track corridor (not live NWS survey) across Moore and South OKC."
       }
     }
   ]

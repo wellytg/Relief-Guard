@@ -51,6 +51,11 @@ _PRESETS: dict[str, tuple[str, str]] = {
         "and water purification tablets. Contact pastor Mike at church office 555-0142.",
         "",
     ),
+    "storm_contractor": (
+        "Tornado debris cleanup crew in 73160! Pay $450 roof repair deposit via Zelle "
+        "to stormcrew@gmail.com before sunset to lock your spot.",
+        "http://ok-storm-repair-now.info/pay",
+    ),
 }
 
 
@@ -321,6 +326,28 @@ def render_signal_chips_html(signals: list[str], score: int) -> str:
     return f'<div class="rg-chips-wrap">{"".join(chips)}</div>'
 
 
+_CAPABILITY_LABELS = {
+    "storm_shelter": "🛡️ Storm Shelter",
+    "backup_power": "⚡ Backup Power",
+    "accessible": "♿ Accessible",
+    "water": "💧 Water",
+    "hot_meals": "🍲 Hot Meals",
+}
+
+
+def _format_capabilities_html(site: dict) -> str:
+    caps = site.get("capabilities") or []
+    if not caps:
+        return ""
+    badges = "".join(
+        f'<span style="background:#262626;border:1px solid #3d3d3d;border-radius:3px;'
+        f'padding:1px 6px;font-size:0.68rem;color:#c6c6c6;">'
+        f"{html.escape(_CAPABILITY_LABELS.get(str(c), str(c).replace('_', ' ').title()))}</span>"
+        for c in caps
+    )
+    return f'<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">{badges}</div>'
+
+
 def _format_site_distance_mi(site: dict) -> str:
     dist_mi = site.get("distance_mi")
     if dist_mi is None and site.get("distance_km") is not None:
@@ -499,6 +526,7 @@ def _render_nearby_sites_html(sites: list[dict], location_label: str) -> str:
             f"📍 {address}<br>"
             f"📞 {phone_html} · Capacity: {capacity} · "
             f'<a href="{dir_url}" target="_blank" rel="noopener noreferrer" style="color:#78a9ff;font-weight:600;text-decoration:underline;">Directions ↗</a>'
+            f"{_format_capabilities_html(site)}"
             "</div>"
             "</div>"
         )
@@ -882,13 +910,13 @@ def build() -> None:
             scale=2,
         )
         flood_zone_dd = gr.Dropdown(
-            label="Flood Zone Overlay",
+            label="Hazard Overlay (Flood / Wind / Tornado)",
             choices=[
-                ("Lee County, FL (Ian)", "lee_fl"),
-                ("Harris County, TX (Harvey)", "harris_tx"),
-                ("Buncombe County, NC (Helene)", "buncombe_nc"),
-                ("Oklahoma (OKC / Moore / Tulsa)", "oklahoma_ok"),
-                ("All Flood Zones", "all"),
+                ("Lee County, FL (Flood + Hurricane Swath)", "lee_fl"),
+                ("Harris County, TX (Harvey Flood)", "harris_tx"),
+                ("Buncombe County, NC (Helene Flood)", "buncombe_nc"),
+                ("Oklahoma (OKC/Moore/Tulsa Flood + Tornado Track)", "oklahoma_ok"),
+                ("All Hazard Zones", "all"),
                 ("None (Outside Demo Zones)", "none"),
             ],
             value="lee_fl",
@@ -943,6 +971,7 @@ def build() -> None:
             with gr.Row():
                 preset_fake_sh = gr.Button("Scam: Fake Second Harvest", variant="secondary", size="sm")
                 preset_fake_fema = gr.Button("Scam: Fake FEMA Payout", variant="secondary", size="sm")
+                preset_storm_roofer = gr.Button("Scam: Storm Roofer Deposit", variant="secondary", size="sm")
                 preset_legit_sh = gr.Button("Legit: Second Harvest", variant="secondary", size="sm")
                 preset_church = gr.Button("Grassroots: Local Church", variant="secondary", size="sm")
 
@@ -989,6 +1018,11 @@ def build() -> None:
     )
     preset_church.click(
         fn=lambda: _PRESETS["grassroots_church"],
+        inputs=[],
+        outputs=[text_input, url_input],
+    )
+    preset_storm_roofer.click(
+        fn=lambda: _PRESETS["storm_contractor"],
         inputs=[],
         outputs=[text_input, url_input],
     )

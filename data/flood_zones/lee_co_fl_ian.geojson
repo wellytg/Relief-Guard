@@ -61,10 +61,34 @@
       },
       "properties": {
         "zone": "AE",
+        "hazard_type": "flood",
         "county": "Lee County",
         "state": "FL",
         "event": "Hurricane Ian 2022",
         "description": "Pine Island Sound AE zone — low-lying barrier island and estuary area. Ian's storm surge completely overwashed portions of Pine Island; this zone experienced 8–12 ft inundation above ground level."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-82.12, 26.44],
+            [-81.78, 26.44],
+            [-81.72, 26.74],
+            [-82.08, 26.74],
+            [-82.12, 26.44]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "HURR-WIND",
+        "hazard_type": "hurricane_swath",
+        "county": "Lee County",
+        "state": "FL",
+        "event": "Illustrative Hurricane Wind Swath (74+ mph)",
+        "description": "Illustrative hurricane-force wind swath corridor (not live NHC GIS feed) across coastal Lee County."
       }
     }
   ]

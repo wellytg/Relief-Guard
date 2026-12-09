@@ -244,11 +244,11 @@ class TestZipFirstTriage:
         assert _auto_match_zone("10001", "lee_fl") == "none"
 
         ok_zones = load_flood_zones("oklahoma_ok")
-        assert len(ok_zones) == 3
+        assert len(ok_zones) == 4
 
         with patch("ui.weather_feed.requests.get", side_effect=requests.exceptions.ConnectionError("offline")):
             zone_local, triage_local, _, nearby_local, _ = _on_zip_search("33901", "lee_fl", "All", False)
-            zone_ok, triage_ok, _, nearby_ok, _ = _on_zip_search("73102", "lee_fl", "All", False)
+            zone_ok, triage_ok, map_ok, nearby_ok, _ = _on_zip_search("73102", "lee_fl", "All", False)
             zone_remote, triage_remote, _, _, _ = _on_zip_search("77002", "lee_fl", "All", False)
 
         assert zone_local == "lee_fl"
@@ -259,9 +259,20 @@ class TestZipFirstTriage:
         assert zone_ok == "oklahoma_ok"
         assert "Metro Relief Shelter (OKC)" in triage_ok
         assert "Central Oklahoma Food Hub" in nearby_ok
+        assert "Storm Shelter" in nearby_ok
+        assert "Backup Power" in nearby_ok
         assert "Eastbank Community Shelter" not in nearby_ok
+        decoded_ok = html.unescape(map_ok).replace("\\u0026", "&")
+        assert "Tornado & Wind Swath Zones" in decoded_ok
 
         assert zone_remote == "harris_tx"
         assert "Out-of-Area Safety Net" in triage_remote
         assert "211.org" in triage_remote
         assert "fema.gov" in triage_remote
+
+    def test_alert_event_colors_for_multi_hazard(self):
+        from ui.map_builder import _alert_event_color
+
+        assert _alert_event_color("Tornado Warning", "Extreme") == "#da1e28"
+        assert _alert_event_color("Hurricane Warning", "Severe") == "#8a3ffc"
+        assert _alert_event_color("Flash Flood Warning", "Severe") == "#0f62fe"

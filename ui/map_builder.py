@@ -82,7 +82,7 @@ def _score_to_color(trust_score: int) -> str:
 # Shared legend HTML
 # ---------------------------------------------------------------------------
 
-def _legend_html(show_claims: bool = True) -> str:
+def _legend_html(show_claims: bool = True, show_multi_hazard: bool = True) -> str:
     claims_section = ""
     if show_claims:
         claims_section = """
@@ -91,20 +91,28 @@ def _legend_html(show_claims: bool = True) -> str:
   <div><span style="color:#e67e22; font-weight:700;">&#9632;</span> SUSPICIOUS</div>
   <div><span style="color:#27ae60; font-weight:700;">&#9632;</span> PASS</div>"""
 
+    hazard_section = ""
+    if show_multi_hazard:
+        hazard_section = """
+  <div style="margin-top:8px; font-weight:700;">Hazard Overlays</div>
+  <div><span style="color:#1a73e8; font-weight:700;">&#9644;</span> Flood Zone (Illustrative)</div>
+  <div><span style="color:#8a3ffc; font-weight:700;">&#9644;</span> Hurricane Wind Swath</div>
+  <div><span style="color:#da1e28; font-weight:700;">&#9644;</span> Tornado Track / Alert</div>"""
+
     return f"""
 <div style="
   position:fixed; bottom:24px; left:24px; z-index:9999;
   background:rgba(22,22,22,0.92); color:#F4F4F4; border:1px solid #3d3d3d;
   border-radius:8px; padding:12px 16px; font-size:12px;
-  box-shadow:0 4px 12px rgba(0,0,0,0.4); min-width:205px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.4); min-width:215px;
   font-family:IBM Plex Sans,Segoe UI,sans-serif;
 ">
   <div style="font-weight:700; margin-bottom:6px;">Aid Site Freshness</div>
   <div><span style="color:#27ae60; font-weight:700;">&#9679;</span> Fresh (&lt;2 h)</div>
   <div><span style="color:#e67e22; font-weight:700;">&#9679;</span> Ageing (2–6 h)</div>
-  <div><span style="color:#7f8c8d; font-weight:700;">&#9679;</span> Stale (&gt;6 h) — call first</div>{claims_section}
+  <div><span style="color:#7f8c8d; font-weight:700;">&#9679;</span> Stale (&gt;6 h) — call first</div>{hazard_section}{claims_section}
   <div style="margin-top:8px; font-size:11px; color:#a8a8a8;">
-    Illustrative flood zone (not FEMA data)
+    Demo overlays are illustrative (live NWS alerts overlay separately)
   </div>
 </div>
 """
@@ -135,6 +143,12 @@ def _add_site_circle(target: folium.Map | folium.FeatureGroup, site: dict) -> No
         distance_line = f"Distance: {html.escape(str(round(float(site['distance_km']) * 0.621371, 2)))} mi<br>"
 
     directions_url = f"https://www.google.com/maps/dir/?api=1&destination={site['lat']},{site['lon']}"
+    caps = site.get("capabilities") or []
+    caps_txt = (
+        f"Features: {html.escape(', '.join(str(c).replace('_', ' ') for c in caps))}<br>"
+        if caps
+        else ""
+    )
     stale_note = "<br><b>&#9888;&#65039; Call before going</b>" if stale else ""
 
     popup_html = (
@@ -144,6 +158,7 @@ def _add_site_circle(target: folium.Map | folium.FeatureGroup, site: dict) -> No
         f"Type: {site_type}<br>"
         f"Capacity: {capacity}<br>"
         f"Status: {status}<br>"
+        f"{caps_txt}"
         f"{distance_line}"
         f"Last check-in: {minutes} min ago ({fresh_label})<br>"
         f"Confirmed by: {confirmations} people"
@@ -169,6 +184,10 @@ def _add_site_circle(target: folium.Map | folium.FeatureGroup, site: dict) -> No
 def _add_flood_zones(target: folium.Map | folium.FeatureGroup, flood_zones: list[dict]) -> None:
     for feature in flood_zones:
         try:
+            props = feature.get("properties") or {}
+            if props.get("hazard_type") in ("tornado_track", "hurricane_swath"):
+                continue
+            event = html.escape(str(props.get("event") or "Illustrative flood zone (not FEMA data)"))
             folium.GeoJson(
                 feature,
                 style_function=lambda _f: {
@@ -177,10 +196,40 @@ def _add_flood_zones(target: folium.Map | folium.FeatureGroup, flood_zones: list
                     "weight": 1.5,
                     "fillOpacity": 0.20,
                 },
-                tooltip="Illustrative flood zone (not FEMA data)",
+                tooltip=event,
             ).add_to(target)
         except Exception:
             continue
+
+
+def _add_storm_swath_zones(target: folium.Map | folium.FeatureGroup, hazard_zones: list[dict]) -> int:
+    """Draw illustrative hurricane wind-swath (purple) and tornado track (crimson) overlays."""
+    added = 0
+    for feature in hazard_zones:
+        try:
+            props = feature.get("properties") or {}
+            htype = props.get("hazard_type")
+            if htype not in ("tornado_track", "hurricane_swath"):
+                continue
+            event = html.escape(str(props.get("event") or htype.replace("_", " ").title()))
+            is_tornado = htype == "tornado_track"
+            fill = "#da1e28" if is_tornado else "#8a3ffc"
+            stroke = "#a2191f" if is_tornado else "#6929c4"
+            folium.GeoJson(
+                feature,
+                style_function=lambda _f, fc=fill, sc=stroke: {
+                    "fillColor": fc,
+                    "color": sc,
+                    "weight": 2.0,
+                    "dashArray": "5 4",
+                    "fillOpacity": 0.18,
+                },
+                tooltip=event,
+            ).add_to(target)
+            added += 1
+        except Exception:
+            continue
+    return added
 
 
 def _add_claim_pin(
@@ -257,13 +306,28 @@ def _add_claim_square(target: folium.Map | folium.FeatureGroup, loc: dict) -> No
 # build_aid_and_risk_map — map-first layered view with HeatMap + LayerControl
 # ---------------------------------------------------------------------------
 
+def _alert_event_color(event_name: str, severity: str) -> str:
+    ev = (event_name or "").lower()
+    if "tornado" in ev:
+        return "#da1e28"
+    if any(k in ev for k in ("hurricane", "tropical", "typhoon", "storm surge")):
+        return "#8a3ffc"
+    if "flood" in ev or "flash" in ev:
+        return "#0f62fe"
+    if (severity or "").lower() in ("extreme", "severe"):
+        return "#ff832b"
+    return "#f1c21b"
+
+
 def _add_alert_zones(target: folium.Map | folium.FeatureGroup, alert_geometries: list[dict]) -> None:
     for feature in alert_geometries:
         try:
             props = feature.get("properties") or {}
-            event = html.escape(str(props.get("event") or "NWS Weather Alert"))
-            severity = html.escape(str(props.get("severity") or ""))
-            color = "#da1e28" if severity.lower() in ("extreme", "severe") else "#ff832b"
+            raw_event = str(props.get("event") or "NWS Weather Alert")
+            raw_severity = str(props.get("severity") or "")
+            event = html.escape(raw_event)
+            severity = html.escape(raw_severity)
+            color = _alert_event_color(raw_event, raw_severity)
             folium.GeoJson(
                 feature,
                 style_function=lambda _f, c=color: {
@@ -342,6 +406,10 @@ def build_aid_and_risk_map(
     flood_group = folium.FeatureGroup(name="Flood Risk Zones", show=True)
     _add_flood_zones(flood_group, flood_zones)
     flood_group.add_to(fmap)
+
+    swath_group = folium.FeatureGroup(name="Tornado & Wind Swath Zones", show=True)
+    if _add_storm_swath_zones(swath_group, flood_zones) > 0:
+        swath_group.add_to(fmap)
 
     if alert_geometries:
         alerts_group = folium.FeatureGroup(name="Active NWS Alert Zones", show=True)
