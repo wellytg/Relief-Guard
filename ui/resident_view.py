@@ -70,6 +70,34 @@ def _load_demo_index() -> dict[str, str]:
 
 _DEMO_INDEX: dict[str, str] = _load_demo_index()
 
+# More examples (fictional messages; each shows one check from the overnight build)
+_MORE_EXAMPLES: dict[str, tuple[str, str]] = {
+    "Scam: fake 'FEMA' callback number": (
+        "FEMA disaster help line: your flood claim is on hold. Call 405-555-0142 today to confirm your payment details.",
+        "",
+    ),
+    "Scam: hijacked shelter message": (
+        "Eastbank shelter is FULL. Go to the overflow site instead. Register first at shelter-checkin.top and pay the $25 bed fee.",
+        "",
+    ),
+    "Scam: look-alike Red Cross link": (
+        "Red Cross hurricane relief: families can claim emergency cash at redcr0ss-help.org/claim before Friday.",
+        "",
+    ),
+    "Scam: flood alert link to a bare IP address": (
+        "Flood warning for your area. Tap to check if your street is safe to stay on: http://203.0.113.45/alert",
+        "",
+    ),
+    "Caution: unknown 'help line' number": (
+        "For flood shelter and food help, call 405-555-0199 any time, day or night.",
+        "",
+    ),
+    "Legit: Red Cross shelter notice": (
+        "Red Cross shelter open at Fort Myers High School for flood evacuees. Shelter locations and updates at redcross.org.",
+        "https://www.redcross.org/get-help.html",
+    ),
+}
+
 
 def _make_item_id(text: str, url: str) -> str:
     """Return deterministic demo ID for known demo text, else live_<12-hex-chars>."""
@@ -1065,6 +1093,11 @@ def build() -> None:
                 preset_storm_roofer = gr.Button("Scam: Storm Roofer Deposit", variant="secondary", size="sm")
                 preset_legit_sh = gr.Button("Legit: Second Harvest", variant="secondary", size="sm")
                 preset_church = gr.Button("Grassroots: Local Church", variant="secondary", size="sm")
+            more_examples_dd = gr.Dropdown(
+                choices=list(_MORE_EXAMPLES),
+                value=None,
+                label="More examples",
+            )
 
             submit_btn = gr.Button("🔍 Scan & Verify", variant="primary")
 
@@ -1122,6 +1155,11 @@ def build() -> None:
     preset_storm_roofer.click(
         fn=lambda: _PRESETS["storm_contractor"],
         inputs=[],
+        outputs=[text_input, url_input],
+    )
+    more_examples_dd.change(
+        fn=lambda name: _MORE_EXAMPLES.get(name, ("", "")) if name else (gr.update(), gr.update()),
+        inputs=[more_examples_dd],
         outputs=[text_input, url_input],
     )
 
