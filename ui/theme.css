@@ -894,3 +894,20 @@ input[type="checkbox"]:not(:checked), input[type="radio"]:not(:checked) {
 
 /* Footer status row with Re-check button */
 .rg-status-row { justify-content: center !important; align-items: center !important; gap: 8px !important; }
+
+/* Verified help nearby: shown on every verdict, colour plus icon plus wording by verdict */
+.rg-nearby { border: 1px solid; border-left-width: 4px; }
+.rg-nearby-scam { background: var(--rg-red-bg); border-color: #750e13; border-left-color: var(--rg-red-solid); color: #ffd7d9; }
+.rg-nearby-uncertain { background: var(--rg-amber-bg); border-color: #6e5610; border-left-color: var(--rg-amber); color: #fde68a; }
+.rg-nearby-legit { background: var(--rg-green-bg); border-color: #19592b; border-left-color: var(--rg-green-solid); color: #a7f0ba; }
+.rg-nearby-detail { display: inline-block; margin-top: 4px; font-size: 0.78rem; }
+.rg-nearby a { color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* Keyboard users: a visible focus ring on every control */
+.gradio-container :focus-visible { outline: 2px solid var(--rg-blue) !important; outline-offset: 2px !important; }
+
+/* "What do I do now?" heading: bigger, scales with screen width, wraps on phones */
+.rg-donow > .label-wrap,
+.rg-donow > button { padding-top: 12px !important; padding-bottom: 12px !important; }
+.rg-donow > .label-wrap span:first-child,
+.rg-donow > button span:first-child { font-size: clamp(1.15rem, 0.9rem + 1.5vw, 1.6rem) !important; font-weight: 700 !important; line-height: 1.25 !important; white-space: normal !important; }
