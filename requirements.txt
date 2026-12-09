@@ -9,3 +9,4 @@ python-dotenv>=1.0
 pytest>=7.4
 pgeocode>=0.4
 folium>=0.15
+typing-extensions>=4.5

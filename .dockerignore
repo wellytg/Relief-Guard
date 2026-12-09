@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.pytest_cache
+__pycache__
+**/__pycache__
+*.pyc
+*.pyo
+app.log
+CHECKPOINT.md
+MAPBUILD.md
+ORCHESTRATION.md
+PLAN.md
+PRESENTATION.md
+Submittable.md
+.vscode
+.idea

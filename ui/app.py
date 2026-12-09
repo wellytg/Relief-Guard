@@ -1,4 +1,5 @@
 # ui/app.py — Track D: Map-First 2-Tab Carbon UI
+import os
 import pathlib
 import sys
 
@@ -97,4 +98,11 @@ with gr.Blocks(title="ReliefGuard", fill_width=True) as app:
     )
 
 if __name__ == "__main__":
-    app.launch(theme=_CARBON_THEME, css=_CSS)
+    server_name = os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1")
+    server_port = int(os.environ.get("PORT") or os.environ.get("GRADIO_SERVER_PORT", "7860"))
+    app.launch(
+        server_name=server_name,
+        server_port=server_port,
+        theme=_CARBON_THEME,
+        css=_CSS,
+    )

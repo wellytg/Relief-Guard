@@ -1,6 +1,6 @@
 # ReliefGuard
 
-**Verified aid map for flood relief: food and shelter you can trust, scams kept off the map**
+**Verified aid map and scam threat intelligence for disaster relief: find trusted food, shelter, and live weather alerts first — keep scams off the map**
 
 > Track: AI for Good · IBM SkillsBuild AI Builders Challenge – North America
 
@@ -8,17 +8,22 @@
 
 ## The Problem
 
-After a major flood, scammers post fake donation links and fraudulent aid requests within hours. Residents searching for food or shelter cannot tell which pins on a map are real. Coordination teams waste time manually vetting every incoming claim, while victims wait.
+Within hours of a flood, hurricane, or tornado, scammers flood social media and messaging apps with fake donation links, impersonated charities, fraudulent FEMA payouts, and storm-repair deposit schemes. Residents searching for urgent help cannot tell which links or shelters are real, donors risk sending funds to impostors, and shelter coordinators waste critical time manually vetting incoming offers and requests.
 
 ---
 
 ## What It Does
 
-ReliefGuard gives residents, donors, and coordinators three things:
+ReliefGuard combines **immediate ZIP-first aid coordination** with a **Three-Gate AI trust verification pipeline**:
 
-1. **A verified aid map** — six real-time help sites shown on page load, coloured by freshness (green = checked in under 2 hours; amber = 2–6 hours; grey = stale, call before going).
-2. **A scam checker** — paste any suspicious message or URL; the pipeline rates it in under a second, cites its signals, and points you to the nearest verified alternative when the verdict is SCAM or SUSPICIOUS.
-3. **A permission gate** — only the designated manager of a site may change its official status. Residents and other managers are blocked and logged.
+1. **ZIP-First Aid & Live Weather Triage (`Get Help First`)**
+   - Enter any US ZIP code to view live **National Weather Service (`api.weather.gov`)** alerts and active warning polygons, nearest open shelters and food centers ranked in **miles**, site capability badges (`Storm Shelter`, `Backup Power`, `Accessible`, `Water`, `Hot Meals`), one-click external **Google Maps Directions** and tap-to-call `tel:` links, and an automatic **>30-mile out-of-area safety net** linking directly to **211 (`211.org`)**, **FEMA**, and **Red Cross**.
+2. **Expandable Multi-Hazard Layered Map**
+   - Interactive Folium/OpenStreetMap canvas with toggleable **`Verified Shelters & Food`** (colour-coded by check-in freshness), **`Flood Risk Zones`**, **`Tornado & Wind Swath Zones`**, **`Active NWS Alert Zones`** (event-coloured for tornado, hurricane/surge, and flood alerts), **`Community Report Heatmap`**, and **`Scanned Claims`**, plus a **Full-Width Tall (`780px`)** toggle, native **`[⛶]` Fullscreen** control, and vertical drag-resize handle.
+3. **urlscan / Scamadviser-Style Threat Inspector**
+   - Paste any suspicious message, payment ask, or URL (even embedded inside message text). Gate 1 extracts links, strips personal data, and runs deterministic checks; **IBM Granite** scores semantic fraud risk and writes a 1–2 sentence explanation; Gate 3 enforces hard policy caps and routes flagged users to the nearest verified aid site.
+4. **Threat Feed & Shelter Permission Gate (Tab 2)**
+   - Coordinators and shelter managers get a unified triage feed (KPI summary, 10-claim batch scan onto the map, clickable Claim Inspector, and Approve/Block log) alongside a single-choke **`apply_status_change()`** permission gate shared live with Tab 1 so impostors cannot hijack shelter status.
 
 ---
 
@@ -26,129 +31,140 @@ ReliefGuard gives residents, donors, and coordinators three things:
 
 | Persona | What they see |
 |---|---|
-| **Resident / evacuee** | Checks a suspicious donation link before clicking; gets the nearest verified shelter or food point on the same map. |
-| **Donor** | Verifies that an org is in the registry before sending money. |
-| **Coordinator / field tech** | Scans all 10 demo claims in one click; approves or blocks each one; updates site status through the permission gate. |
+| **Resident / evacuee** | Enters a ZIP code for immediate active alerts and nearest open shelters/food centers (with Google Maps directions), and checks suspicious donation/relief messages before engaging. |
+| **Donor / volunteer** | Verifies whether a relief solicitation matches a registered domain in `verified_orgs.json` before donating funds or supplies. |
+| **Shelter manager / coordinator** | Reviews incoming claims and offers in the Threat Feed, approves or blocks items, and updates official shelter status (`open` / `full` / `closed`) through the permission gate. |
 
 ---
 
-## How It Works
+## How It Works (Three-Gate Pipeline)
 
 ```
-TEXT + URL
+RAW INPUT (text, optional URL, ZIP/location, live_lookup toggle)
      │
      ▼
-[Gate 1 — gate1_extractor.py]  no AI, no key required
-  Strip PII → check domain age (or use fixture) → trace URL redirect
-  → look up org name in verified_orgs.json
-  → compute red flags: new domain, personal payment, credential harvest
-  → output: SignalBundle
-
+[Gate 1 — core/gate1_extractor.py]  Deterministic code · No AI · No secrets
+  Extract embedded URL → strip PII (Presidio NER + regex fallback)
+  → optional live WHOIS domain age + redirect trace (4–4.5s timeout, note on fail)
+  → match org name + strict domain verification against verified_orgs.json
+  → detect red flags: personal payment (Zelle/CashApp/Venmo/Gmail), +1-900,
+    credential harvest / fake adjuster fee, storm contractor upfront deposit,
+    new domain (<30d), URL shorteners/malformed hosts, org/domain mismatch
+  → output: SignalBundle + structured checks[]
      │
      ▼
-[Gate 2 — gate2_model.py]  IBM Granite via Ollama (default) or watsonx.ai
-  Cache-first (gate2_cache.json)
-  Cache miss → POST to Ollama or call watsonx.ai
-  → output: ConfidenceVector (4 floats: 0.0–1.0)
-
+[Gate 2 — core/gate2_model.py]  IBM Granite (Ollama default or watsonx.ai)
+  Cache-first lookup (data/cache/gate2_cache.json)
+  Receives ONLY PII-stripped text + domain + org_verified + ZIP hint + nearby sites
+  → outputs ConfidenceVector (4 floats 0.0–1.0) + concise explanation
      │
      ▼
-[Gate 3 — gate3_scorer.py]  no AI
+[Gate 3 — core/gate3_scorer.py]  Deterministic policy · No AI
   Weighted score (0–100):
     (1 − urgency_pressure)  × 20
     (1 − impersonation)     × 25
     (1 − geo_implausible)   × 15
     (1 − template_match)    × 20
     org_verified            × 20
-  Hard floor: code flag OR any single Granite signal > 0.85 → score capped at 30
-  "Code can downgrade a pin; the model can never upgrade one."
-  Write audit log (no PII)
-  → output: TrustResult
+  Hard floor: ANY Gate 1 red flag OR Granite signal > 0.85 (urgency floor skipped if org_verified)
+    → score capped at 30 ("Code can downgrade a pin; the model can never upgrade one")
+  Write PII-free JSON line to data/audit_log.jsonl
+  → output: TrustResult (score, checks, explanation, recommendation, audit_ref)
 ```
 
-**Fail-closed rule:** any gate error → `unverified=True`, `score=0`, recommendation = "Could not verify — treat with caution."
-
-**Freshness rule:** `checkin_minutes_ago < 120` → fresh (green); `< 360` → ageing (amber); `≥ 360` → stale (grey, popup says "Call before going"). Code decides freshness; it cannot be overridden from the UI.
+- **Fail-closed rule:** Any unhandled gate error returns `unverified=True`, `score=0`, recommendation `"Could not verify — treat with caution."`
+- **Freshness rule (`ui/site_manager.py`):** `checkin_minutes_ago < 120` → fresh (green); `< 360` → ageing (amber); `≥ 360` → stale (grey dashed, `"Call before going"`).
 
 ---
 
-## How IBM Bob Was Used
+## How IBM Bob & IBM Granite Were Used
 
-IBM Bob (the AI coding assistant) was used throughout development:
+- **IBM Bob** scaffolded the initial Three-Gate pipeline (`core/gate1_extractor.py`, `core/gate2_model.py`, `core/gate3_scorer.py`), built the dual Ollama / `watsonx.ai` backend wiring, implemented `apply_status_change()` in `ui/site_manager.py`, configured OpenStreetMap rendering in `ui/map_builder.py`, created `core/check_granite.py`, and built the core `pytest` suite.
+- **IBM Granite** (`granite4:tiny-h` locally via Ollama; `ibm/granite-4-h-small` in cloud via `watsonx.ai`) acts strictly as Gate 2's semantic risk evaluator and explainer—never seeing raw PII and never able to override deterministic Gate 1 / Gate 3 blocks.
 
-- Scaffolded the three-gate pipeline (`core/gate1_extractor.py`, `core/gate2_model.py`, `core/gate3_scorer.py`)
-- Wrote the Ollama and watsonx.ai backend wiring in `gate2_model.py`
-- Built `ui/site_manager.py` with the `apply_status_change` permission gate
-- Rewrote `ui/map_builder.py` to use OpenStreetMap tiles and freshness-coloured circles
-- Generated the full test suite (`tests/`) and kept it green across all milestones
-- Wrote `core/check_granite.py` with dual-backend support
+---
+
+## Technology Stack Explainer
+
+| Layer | Technology | Role & Why Chosen | Licence |
+|---|---|---|---|
+| **Runtime** | Python 3.11+ | Fast prototyping across data, NLP, HTTP, and web UI | PSF (open source) |
+| **Local AI / LLM** | IBM Granite (`granite4:tiny-h`) via Ollama | Runs locally at zero API cost with JSON mode | Apache 2.0 (open source) |
+| **Cloud AI / LLM** | IBM Granite (`ibm/granite-4-h-small`) via `watsonx.ai` | Drop-in enterprise cloud inference (`RG_BACKEND=watsonx`) | IBM commercial |
+| **Web UI & Theme** | Gradio 4+/6 + IBM Carbon Dark CSS | Interactive Python web UI styled in `#161616` Carbon dark palette & IBM Plex fonts | Apache 2.0 (open source) |
+| **Interactive Mapping** | Folium + OpenStreetMap + `HeatMap` + `Fullscreen` | Keyless map tiles, toggleable hazard/heatmap layers, and fullscreen expansion | MIT / ODbL (open source) |
+| **Weather & Alerts** | National Weather Service API (`api.weather.gov`) | Free, keyless live alerts and alert polygons with offline fallback links | Public domain (US Gov) |
+| **PII Anonymization** | Microsoft Presidio (`presidio-analyzer` / `presidio-anonymizer`) | Strips emails, phones, SSNs, and names locally before any LLM call (with regex fallback) | MIT (open source) |
+| **Domain & URL Intel** | `requests` + `python-whois` + `tldextract` | Redirect tracing, domain age checks, and offline PSL hostname parsing | Various (open source) |
+| **Geocoding** | `pgeocode` + Nominatim fallback | Offline US ZIP-to-coordinate lookup across all US ZIP codes | BSD / ODbL (open source) |
+| **Testing & Config** | `pytest` + `python-dotenv` | Automated regression suite and `.env` secret management | MIT / BSD (open source) |
 
 ---
 
 ## Demo Steps and Expected Results
 
-| Step | Action | Expected |
+| Step | Tab & Action | Expected Result |
 |---|---|---|
-| 1 | Open app → Resident Scanner tab | Map shows 6 aid sites (green/amber/grey circles), Lee County flood zone, legend |
-| 2 | Paste scam_002 text, press **Check This** | Score ≤ 30 · SCAM · "Do not engage…" · nearby verified site shown |
-| 3 | Coordinator Inbox tab | Same map on load. Click **Load sample data** → 10 coloured squares added to map |
-| 4 | Site updates tab → Button 1 (Impostor) | Log: "BLOCKED: role='resident' cannot change site status" |
-| 5 | Site updates tab → Button 2 (Wrong manager) | Log: "BLOCKED: manager 'mgr_c' does not own site 'shelter_b'" |
-| 6 | Site updates tab → Button 3 (Correct manager) | Log: "ALLOWED: 'shelter_b' status set to 'full'" · map pin updates to fresh green |
+| 1 | **Tab 1 (`🗺️ Aid Map & Scam Scanner`)** on load | Map shows verified sites (green/amber/grey), Flood & Hurricane Swath overlays, Report Heatmap, NWS status, and proximity cards in miles |
+| 2 | Enter ZIP `73102` → **`📍 Find Help & Alerts`** | Auto-selects **Oklahoma (OKC/Moore/Tulsa Flood + Tornado Track)**, centers map on OKC, shows local OK shelters with capability tags & Google Maps links |
+| 3 | Enter ZIP `77002` → **`📍 Find Help & Alerts`** | Auto-selects **Harris County, TX**, triggers **Out-of-Area Safety Net (`> 30 mi`)** with `211.org`, FEMA, and Red Cross links |
+| 4 | Click **`Scam: Fake Second Harvest`** or **`Scam: Storm Roofer Deposit`** → **`🔍 Scan & Verify`** | Score ≤ 30 · `SCAM` · check matrix + Granite explanation + `"Verified help nearby"` routing |
+| 5 | Click **`Legit: Second Harvest`** → **`🔍 Scan & Verify`** | Score ≥ 61 · `LIKELY LEGITIMATE` · verified org & domain match `PASS` |
+| 6 | **Tab 2 (`🛡️ Threat Feed & Shelter Gate`)** → **`🔍 Scan All & Update Map`** | 10 claim squares plotted, KPI strip (`5 Flagged / 2 Suspicious / 3 Pass`), clickable Claim Inspector + Approve/Block |
+| 7 | **Tab 2 → Shelter Status & Permission Gate** (Buttons 1, 2, 3) | Button 1 & 2 `BLOCKED`; Button 3 (`mgr_b` on `shelter_b`) `ALLOWED` → resets check-in to `0m` and updates Tab 1 map live |
 
 ---
 
-## Quick Start (no key required)
+## Quick Start (Local Machine, No API Key Required)
 
-### 1. Start Ollama with the Granite model
-
+### 1. Start Ollama with IBM Granite
 ```bash
 ollama pull granite4:tiny-h
-ollama serve          # already running if you installed Ollama Desktop
+ollama serve          # skip if Ollama Desktop is already running
 ```
 
-### 2. Install dependencies
-
+### 2. Install Dependencies
 ```bash
 pip install -r requirements.txt
+# Optional full NER model for Presidio (falls back to regex if omitted):
+python -m spacy download en_core_web_lg
 ```
 
-> **Optional PII model:** `python -m spacy download en_core_web_lg`
-> (ReliefGuard falls back to regex PII stripping if spaCy is unavailable.)
-
-### 3. Launch the app
-
+### 3. Launch the App
 ```bash
 python -m ui.app
 ```
+Open `http://127.0.0.1:7860` (set `GRADIO_SERVER_PORT=7865` if port `7860` is busy, and set `NO_PROXY=127.0.0.1,localhost` if your shell uses an `http_proxy`).
 
-Open `http://localhost:7860`. Both maps load immediately — no button press needed.
-
-### 4. Run the test suite
-
+### 4. Run Tests & Verify Granite Connection
 ```bash
 pytest tests/ -v
-```
+# Expected: 141 passed, 10 skipped (live watsonx.ai score-range checks)
 
-Expected: **107 passed, 10 skipped** (skipped = Granite score-range checks that require `WATSONX_API_KEY`).
-
-### 5. Check the Granite connection
-
-```bash
 RG_BACKEND=ollama python core/check_granite.py
+python demo_runner.py   # optional CLI walkthrough
 ```
 
 ---
 
-## Optional: watsonx.ai Backend
+## Deploying Online (IBM Cloud Code Engine + watsonx.ai)
 
-```bash
-cp .env.example .env
-# edit .env: set WATSONX_API_KEY and WATSONX_PROJECT_ID
-RG_BACKEND=watsonx python core/check_granite.py
-# pre-populate cache with live Granite scores:
-python core/populate_cache.py
-```
+This repository includes a [Dockerfile](file:///C:/IBMhackathon/reliefguard/Dockerfile) and [.dockerignore](file:///C:/IBMhackathon/reliefguard/.dockerignore), and [ui/app.py](file:///C:/IBMhackathon/reliefguard/ui/app.py) honours `GRADIO_SERVER_NAME` and `PORT` / `GRADIO_SERVER_PORT`.
+
+1. **Create a watsonx.ai project** in IBM Cloud and generate an IAM API key (`WATSONX_API_KEY`, `WATSONX_PROJECT_ID`).
+2. **In IBM Cloud → Containers → Serverless (Code Engine):**
+   - Create a Serverless Project, then create an **Application** (`reliefguard`).
+   - Under **Code**, choose **Build a container image from source code** pointing to your GitHub repo and branch.
+   - Under **Resources & scaling**, set **Listening port = `8080`**, **Min instances = `0`** (or `1` for zero cold start), **Max instances = `1`**, **Memory = `2G`** (or `1G` if removing `en_core_web_lg` from `Dockerfile`).
+   - Add environment variables / secrets:
+     - `GRADIO_SERVER_NAME=0.0.0.0`
+     - `GRADIO_SERVER_PORT=8080`
+     - `RG_BACKEND=watsonx`
+     - `WATSONX_URL=https://us-south.ml.cloud.ibm.com`
+     - `WATSONX_API_KEY=<your_key>`
+     - `WATSONX_PROJECT_ID=<your_project_id>`
+
+*(Optional local `.env` testing: copy `.env.example` to `.env`, set `WATSONX_API_KEY` + `WATSONX_PROJECT_ID`, and run `RG_BACKEND=watsonx python core/check_granite.py`.)*
 
 ---
 
@@ -157,84 +173,57 @@ python core/populate_cache.py
 ```
 reliefguard/
 ├── core/
-│   ├── schema.py              shared TypedDicts
-│   ├── gate1_extractor.py     PII strip + structural signal extraction (no AI)
-│   ├── gate2_model.py         Granite via Ollama or watsonx.ai + cache
-│   ├── gate3_scorer.py        weighted scoring + policy + audit log (no AI)
-│   ├── pipeline.py            Gate 1 → Gate 2 → Gate 3 orchestrator
-│   ├── check_granite.py       one-call Granite proof (Ollama or watsonx)
-│   └── populate_cache.py      one-time cache pre-population (watsonx)
+│   ├── schema.py                    shared TypedDicts (RawInput, SignalBundle, ConfidenceVector, TrustResult)
+│   ├── gate1_extractor.py           PII strip, URL extraction, WHOIS/redirect, org & red-flag checks
+│   ├── gate2_model.py               IBM Granite (Ollama / watsonx.ai) + contextual prompt + cache
+│   ├── gate3_scorer.py              weighted scoring, hard floor policy, PII-free audit log
+│   ├── pipeline.py                  Gate 1 → Gate 2 → Gate 3 fail-closed orchestrator
+│   ├── check_granite.py             single-call Granite connectivity check
+│   └── populate_cache.py            cache pre-population utility
 ├── data/
-│   ├── demo_inputs.json       10 fixture items with lat/lon (4 scam, 3 legit, 3 coord)
-│   ├── sites.json             6 fictional help sites in Fort Myers, FL
-│   ├── verified_orgs.json     registered legitimate relief organisations
-│   ├── scam_patterns.json     signal pattern library from public advisories
-│   ├── audit_log.jsonl        append-only audit log (no PII)
-│   ├── flood_zones/           GeoJSON flood zones (Lee Co FL, Harris Co TX, Buncombe Co NC)
+│   ├── demo_inputs.json             10 demo items with lat/lon (4 scam, 3 legit, 3 coord)
+│   ├── sites.json                   10 prototype aid sites (6 Fort Myers FL + 4 OKC/Moore/Tulsa OK)
+│   ├── report_clusters.json         area report-density clusters for map HeatMap layer
+│   ├── verified_orgs.json           curated registry of verified relief organisations
+│   ├── scam_patterns.json           advisory pattern library (flood, hurricane, tornado contractor/adjuster)
+│   ├── audit_log.jsonl              append-only audit log (no PII)
+│   ├── flood_zones/                 4 illustrative GeoJSON overlays (Lee Co FL, Harris Co TX, Buncombe Co NC, Oklahoma)
 │   └── cache/
-│       └── gate2_cache.json   pre-scored Granite outputs
+│       └── gate2_cache.json         pre-scored Granite outputs
 ├── ui/
-│   ├── app.py                 Gradio entry point (3 tabs)
-│   ├── resident_view.py       Resident Scanner tab
-│   ├── coordinator_view.py    Coordinator Inbox tab
-│   ├── site_updates_view.py   Site updates tab (permission gate demo)
-│   ├── site_manager.py        freshness logic + apply_status_change gate
-│   ├── map_builder.py         Folium map builder (OpenStreetMap tiles)
-│   ├── flood_zones.py         GeoJSON flood zone loader
-│   └── geocoder.py            pgeocode + Nominatim fallback
+│   ├── app.py                       Gradio entry point (2 tabs, Carbon theme, PORT/0.0.0.0 aware)
+│   ├── resident_view.py             Tab 1: ZIP-first help triage, expandable map, threat inspector
+│   ├── coordinator_view.py          Tab 2: Threat Feed + Claim Inspector + Shelter Permission Gate
+│   ├── site_manager.py              freshness, proximity ranking (miles), live report store, apply_status_change()
+│   ├── map_builder.py               Folium map (layers, HeatMap, Fullscreen, NWS alert polygons, directions)
+│   ├── weather_feed.py              live NWS alerts/polygons (api.weather.gov) + official fallback links
+│   ├── flood_zones.py               GeoJSON hazard overlay loader
+│   ├── geocoder.py                  pgeocode (offline US ZIP) + Nominatim fallback
+│   ├── theme.css                    IBM Carbon dark palette, check matrix, expandable map CSS
+│   └── site_updates_view.py         legacy permission-gate view kept import-safe
 ├── tests/
-│   ├── test_gate1.py          24 tests
-│   ├── test_gate2.py          12 tests
-│   ├── test_gate3.py          30 tests
-│   ├── test_pipeline.py       19 tests (smoke + fail-closed)
-│   ├── test_submittable.py    16 tests (verdicts, PII, network)
-│   ├── test_m0_scan_all.py    1 test  (5 FLAGGED / 3 PASS / 2 SUSPICIOUS)
-│   └── test_m4_permission_gate.py  5 tests (3 scenarios + edge cases)
-├── demo_runner.py             CLI demo (3 scenarios, no Gradio needed)
+│   ├── test_gate1.py                Gate 1 PII, URL, org impersonation & check-matrix tests
+│   ├── test_gate2.py                Gate 2 Granite prompt, clamping, explanation & cache tests
+│   ├── test_gate3.py                Gate 3 scoring, hard floor, audit log & inspection tests
+│   ├── test_geo_weather.py          miles proximity, NWS alerts/polygons, Oklahoma & expandable map tests
+│   ├── test_pipeline.py             end-to-end smoke + fail-closed tests
+│   ├── test_submittable.py          demo verdicts, unique live IDs, PII prompt safety & offline checks
+│   ├── test_m0_scan_all.py          batch scan distribution (5 FLAGGED / 3 PASS / 2 SUSPICIOUS)
+│   └── test_m4_permission_gate.py   permission gate allow/block & map popup reflection tests
+├── Dockerfile                       container build for IBM Cloud Code Engine
+├── .dockerignore                    excludes local logs, git metadata, and planning notes
+├── demo_runner.py                   CLI demo (3 scenarios, no Gradio needed)
 ├── requirements.txt
 └── .env.example
 ```
 
 ---
 
-## Key Constraints
+## Key Constraints & Limits
 
-| Constraint | Enforcement |
-|---|---|
-| Fail-closed | Any gate error → `unverified=True`, `score=0` |
-| PII never leaves Gate 1 | Only `clean_text` is passed to Gate 2 and beyond |
-| Model cannot upgrade a pin | Hard floor is computed from code signals, not Granite |
-| Freshness is code-only | `checkin_minutes_ago` threshold enforced in `site_manager.py` |
-| Permission gate is single-choke | Only `apply_status_change()` writes site status |
-| Demo runs without a key | All 10 demo items are pre-cached; Ollama is the default backend |
-| No real personal data in fixtures | All demo items paraphrased from public advisories |
-
----
-
-## Technology Stack
-
-| Layer | Technology | Licence |
-|---|---|---|
-| Language | Python 3.11+ | PSF (open source) |
-| AI / LLM | IBM Granite (`granite4:tiny-h`) via Ollama | Apache 2.0 (open source) |
-| AI / LLM (optional) | IBM Granite (`ibm/granite-4-h-small`) via watsonx.ai | IBM commercial |
-| UI | Gradio 4.x | Apache 2.0 (open source) |
-| Maps | Folium + OpenStreetMap tiles | MIT / ODbL (open source) |
-| PII stripping | presidio-anonymizer (regex fallback) | MIT (open source) |
-| URL analysis | requests + python-whois + tldextract | Various (open source) |
-| Geocoding | pgeocode (offline) + Nominatim (fallback) | BSD / ODbL (open source) |
-| Testing | pytest | MIT (open source) |
-| Env secrets | python-dotenv | BSD (open source) |
-
----
-
-## Limits
-
-- **Simulated data.** The six aid sites and their check-in times are fictional, set in Fort Myers, FL, as a scenario for Ian-scale flooding.
-- **Fictional site list.** `data/sites.json` is not a real shelter registry. Never use it for actual emergency decisions.
-- **Curated registry.** `verified_orgs.json` contains a small hand-picked set of well-known relief organisations.
-- **Not an emergency service.** This is a research prototype. In a real emergency, call 911 or the local emergency management office.
-
----
+- **Fail-closed & PII-safe:** Any gate error returns `unverified=True` (`score=0`); raw PII never leaves Gate 1.
+- **Model cannot upgrade a pin:** Hard policy caps (`<= 30`) and site freshness (`checkin_minutes_ago`) are enforced deterministically in Python code.
+- **Simulated prototype data:** The 10 aid sites in `data/sites.json`, report density clusters, and static flood/wind/tornado GeoJSONs are illustrative prototype data (separate from live `api.weather.gov` alerts). Live session reports and site status changes are held in memory.
+- **Not an emergency service:** In an active emergency, call **911**, **211**, or your local emergency management office.
 
 > Demo messages are simulated. Real organisations appear only as verified examples.
