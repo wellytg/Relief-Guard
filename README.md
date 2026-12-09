@@ -83,14 +83,14 @@ Every message passes through three gates. Code decides; the model only advises.
 
 ```mermaid
 flowchart TD
-    A["Message, optional link, optional ZIP"] --> G1
-    G1["<b>Gate 1 · code</b><br/>Strips personal details<br/>Checks links, phone numbers and organisations<br/>Flags risky payments and reported scams"]
-    G1 -->|"text with personal details removed"| G2
-    G2["<b>Gate 2 · IBM Granite</b><br/>Reads the message for pressure,<br/>impersonation and scam templates<br/>Explains why in plain words"]
+    A["Message + optional link and ZIP"] --> G1
+    G1["GATE 1 · code<br/>Strips personal details<br/>Checks links and phone numbers<br/>Checks the organisation<br/>Flags risky payments"]
+    G1 -->|"personal details removed"| G2
+    G2["GATE 2 · IBM Granite<br/>Reads the message for<br/>pressure and impersonation<br/>Explains why"]
     G2 --> G3
-    G3["<b>Gate 3 · code</b><br/>Scores it from 0 to 100<br/>Any code red flag caps the score at 30<br/>The model can't override the safety floor"]
-    G3 --> V["SCAM · SUSPICIOUS · LIKELY LEGITIMATE<br/>+ next steps + verified help nearby"]
-    G1 -.->|any error| U["UNVERIFIED<br/>(fail closed, never a pass)"]
+    G3["GATE 3 · code<br/>Scores it 0 to 100<br/>Red flag = capped at 30<br/>Model can't override<br/>the safety floor"]
+    G3 --> V["Verdict + next steps<br/>+ verified help nearby"]
+    G1 -.->|any error| U["UNVERIFIED<br/>fail closed"]
     G2 -.->|any error| U
     G3 -.->|any error| U
 ```
