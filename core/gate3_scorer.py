@@ -270,11 +270,14 @@ def score(
     final_score, hard_floored = _apply_hard_floor(raw, cv, red_flags, org_verified)
 
     # A2: Granite signals prefixed "(Granite) ..." (from _SIGNAL_LABELS)
-    granite_signals = [
-        label
-        for signal, label in _SIGNAL_LABELS.items()
-        if cv[signal] > _SIGNAL_THRESHOLD  # type: ignore[literal-required]
-    ]
+    # If gate2_error is true, Granite never ran, so show no signals
+    granite_signals = (
+        [] if cv["gate2_error"] else [
+            label
+            for signal, label in _SIGNAL_LABELS.items()
+            if cv[signal] > _SIGNAL_THRESHOLD  # type: ignore[literal-required]
+        ]
+    )
     # Verified org signal (code-level, not Granite)
     if org_verified:
         signals = red_flags + ["(code) verified organisation on its own domain"] + granite_signals
