@@ -123,3 +123,29 @@ def classify(
         for key in CATEGORIES
         if key in matches
     ]
+
+NEXT_STEPS: dict[str, str] = {
+    "payment": "Do not send money by Zelle, Cash App, gift card, crypto or wire to someone you do not know. If you already paid, call your bank or payment app now.",
+    "bank_id": "Never share bank, Social Security or login details from a text or link. If you already did, contact your bank and go to IdentityTheft.gov.",
+    "impersonation": "Contact the organisation through its official website, not through the message.",
+    "fake_charity": "Give only through the charity's own official website, typed in yourself.",
+    "contractor": "Do not pay a large deposit up front. Get a written contract and check the contractor's licence with your state.",
+    "shelter_redirect": "Confirm shelter locations on the verified aid map or with local officials before you travel.",
+    "link": "Do not open the link. Type the official website address yourself.",
+    "callback": "Do not call the number in the message. Look up the official number yourself.",
+    "urgency": "Slow down. Real aid programmes do not make you act within minutes.",
+}
+
+REPORT_LINKS: list[tuple[str, str]] = [
+    ("Report it to the FTC", "https://reportfraud.ftc.gov/"),
+    ("Report disaster fraud (US Dept. of Justice)", "https://www.justice.gov/disaster-fraud"),
+]
+
+def next_steps(scam_types: list[dict]) -> list[str]:
+    """Return the next-step advice for each found scam type, in order, without duplicates."""
+    output = []
+    for item in scam_types:
+        key = item.get("key")
+        if key in NEXT_STEPS and NEXT_STEPS[key] not in output:
+            output.append(NEXT_STEPS[key])
+    return output

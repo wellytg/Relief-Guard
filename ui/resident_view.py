@@ -1170,6 +1170,7 @@ def render_scam_types_html(scam_types: list[dict]) -> str:
     if not scam_types:
         return '<div style="font-size:0.82rem;color:#a8a8a8;">No known scam pattern found. Still check the sender before acting.</div>'
     else:
+        from core.scam_types import next_steps, REPORT_LINKS
         import html
         chips = ''.join(
             f'<span class="rg-scamtype" title="{html.escape(t["reason"])}">'
@@ -1178,7 +1179,12 @@ def render_scam_types_html(scam_types: list[dict]) -> str:
             '</span>'
             for t in scam_types
         )
-        return f'<div style="display:flex;flex-wrap:wrap;gap:8px;">{chips}</div>'
+        steps = next_steps(scam_types)
+        items = ''.join(f'<li>{html.escape(s)}</li>' for s in steps)
+        links = ' · '.join(f'<a href="{html.escape(u)}" target="_blank" rel="noopener">{html.escape(l)}</a>' for l, u in REPORT_LINKS)
+        checklist = ('<div class="rg-nextsteps"><div class="rg-adv-tag">What to do next</div>'
+                     f'<ul>{items}</ul><div class="rg-nextsteps-report">{links}</div></div>')
+        return f'<div style="display:flex;flex-wrap:wrap;gap:8px;">{chips}{checklist}</div>'
 
 def _on_advice(hazard_key: str, question: str) -> str:
     """Handle the "What do I do now?" panel: fixed official steps, plus a Granite answer if a question was asked."""
