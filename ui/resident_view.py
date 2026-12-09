@@ -836,6 +836,25 @@ def _on_submit(
         )
         return empty_html, triage_html, map_html, nearby_html, weather_html
 
+    from core.input_check import check_input
+    _check = check_input(text or "", url or "")
+    if not _check["ok"]:
+        not_assessed_html = (
+            '<div class="rg-card">'
+            '<div class="rg-banner rg-banner-warn" style="margin-bottom:6px">'
+            f'<b>NOT ASSESSED</b> — {html.escape(_check["reason"])}'
+            "</div>"
+            '<div style="color:#a8a8a8;font-size:0.85rem;">'
+            "Tip: paste the full text of a relief, donation, shelter or aid message (copied from a text, email or post), "
+            "or a link. ReliefGuard is a prototype and only scores messages it can assess."
+            "</div></div>"
+        )
+        triage_html, map_html, nearby_html, weather_html = _build_map_and_panels(
+            zip_code, flood_zone_key, site_type, fresh_only
+        )
+        return not_assessed_html, triage_html, map_html, nearby_html, weather_html
+    text = _check["text"]
+
     result = _real_run(
         text=text,
         url=url or "",

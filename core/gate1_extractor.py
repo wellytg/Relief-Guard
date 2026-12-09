@@ -128,24 +128,58 @@ def _get_domain_age_days(domain: str) -> Optional[int]:
         executor.shutdown(wait=False)
 
 
+import socket
+import ipaddress
+from urllib.parse import urlparse, urljoin
+from typing import Optional
+
 def _trace_url_redirect(url: str, force_live: bool = False) -> Optional[str]:
     """
     Follow URL redirects and return the final destination URL.
-    Returns None on network error or timeout. Skipped in DEMO_OFFLINE mode unless force_live=True.
+    Returns None on network error, timeout, or if the URL is not a public HTTP URL.
+    Skipped in DEMO_OFFLINE mode unless force_live=True.
     """
     if _DEMO_OFFLINE and not force_live:
         return None
+
+    def _is_public_http(u: str) -> bool:
+        try:
+            parsed = urlparse(u)
+            if parsed.scheme not in ("http", "https"):
+                return False
+            if not parsed.hostname:
+                return False
+            for res in socket.getaddrinfo(parsed.hostname, None):
+                addr = ipaddress.ip_address(res[-1][0])
+                if (addr.is_private or addr.is_loopback or addr.is_link_local or
+                        addr.is_multicast or addr.is_reserved or addr.is_unspecified):
+                    return False
+            return True
+        except Exception:
+            return False
+
     try:
         import requests as _req
         session = _req.Session()
         session.trust_env = False
-        response = session.get(
-            url,
-            allow_redirects=True,
-            timeout=4,
-            headers={"User-Agent": "ReliefGuard/1.0 (trust-verification)"},
-        )
-        return response.url
+        current = url
+        for _ in range(5):
+            if not _is_public_http(current):
+                return None
+            response = session.get(
+                current,
+                allow_redirects=False,
+                timeout=4,
+                headers={"User-Agent": "ReliefGuard/1.0 (trust-verification)"},
+                stream=True,
+            )
+            if response.status_code in (301, 302, 303, 307, 308) and 'Location' in response.headers:
+                current = urljoin(current, response.headers['Location'])
+                response.close()
+            else:
+                response.close()
+                return current
+        return current
     except Exception:
         return None
 

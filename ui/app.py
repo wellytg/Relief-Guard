@@ -71,17 +71,40 @@ _CARBON_THEME = gr.themes.Base(
     button_cancel_text_color_dark="#ffb3b8",
 )
 
+_ASSETS = pathlib.Path(__file__).resolve().parent.parent / "assets"
+
+def _asset_data_uri(name: str, mime: str) -> str:
+    """Return a base64 data URI for a file in assets/, or an empty string if it is missing."""
+    import base64
+
+    try:
+        data = (_ASSETS / name).read_bytes()
+    except OSError:
+        return ""
+    return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
+
+_LOGO_URI = _asset_data_uri("logo-192.png", "image/png")
+_HERO_URI = _asset_data_uri("hero-map.webp", "image/webp")
+
 with gr.Blocks(title="ReliefGuard", fill_width=True) as app:
     gr.HTML(f"<style>{_CSS}</style>")
     gr.HTML(
-        '<div class="rg-header">'
+        '<div class="rg-brand">'
+        '<div class="rg-brand-left">'
+        f'<img class="rg-brand-logo" src="{_LOGO_URI}" alt="ReliefGuard shield logo">'
         "<div>"
-        '<div class="rg-header-title">🛡️ ReliefGuard — Verified Aid Map &amp; Scam Threat Intelligence</div>'
-        '<div class="rg-header-sub">'
-        "Live shelter &amp; food verification, NWS flood advisories, and multi-gate donation scam inspection"
+        '<div class="rg-wordmark"><span class="rg-wm-relief">Relief</span><span class="rg-wm-guard">Guard</span></div>'
+        '<div class="rg-wm-swoosh"></div>'
+        '<div class="rg-brand-pill">VERIFIED AID MAP FOR DISASTER RELIEF</div>'
+        '<div class="rg-brand-chips">'
+        '<span class="rg-brand-chip">✅ Verified Food &amp; Shelter</span>'
+        '<span class="rg-brand-chip">🧠 AI-Powered Disaster Intelligence (IBM Granite)</span>'
+        '<span class="rg-brand-chip">⚠️ NWS Alerts &amp; Threat Intel</span>'
+        '<span class="rg-brand-chip">🗺️ ZIP-First Resource Routing</span>'
         "</div>"
         "</div>"
-        '<span class="rg-chip rg-chip-blue">IBM Carbon Threat Intel UI</span>'
+        "</div>"
+        f'<img class="rg-brand-hero" src="{_HERO_URI}" alt="Illustration: verified aid map with alert zones">'
         "</div>"
     )
 
@@ -106,5 +129,6 @@ if __name__ == "__main__":
         server_name=server_name,
         server_port=server_port,
         theme=_CARBON_THEME,
+        favicon_path=str(_ASSETS / "favicon.png"),
         css=_CSS,
     )
