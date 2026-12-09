@@ -86,7 +86,7 @@ html, body, .gradio-container, .gradio-container .main, .gradio-container .wrap 
 }
 
 /* Inputs, textareas, selects, dropdowns */
-.gradio-container input,
+.gradio-container input:not([type="checkbox"]):not([type="radio"]),
 .gradio-container textarea,
 .gradio-container select,
 .gradio-container .wrap-inner,
@@ -830,4 +830,55 @@ html, body, .gradio-container, .gradio-container .main, .gradio-container .wrap 
 .rg-nextsteps-report a {
   color: #78a9ff;
   text-decoration: underline;
+}
+
+/* ── Stage 12: selected state, ticks, examples box, suggest box ── */
+input[type="checkbox"]:not(:checked), input[type="radio"]:not(:checked) {
+  border: 2px solid #a8a8a8 !important;
+  background-color: #262626 !important;
+  width: 18px !important;
+  height: 18px !important;
+}
+.gradio-container input[type="checkbox"]:checked, .gradio-container input[type="radio"]:checked {
+  background-color: #0f62fe !important;
+  border-color: #78a9ff !important;
+}
+.gradio-container label.selected {
+  background: #0f2a5c !important;
+  border: 2px solid #78a9ff !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+.gradio-container label.selected::after {
+  content: " ✓" !important;
+  color: #78a9ff !important;
+  font-weight: 700 !important;
+}
+.gradio-container label:has(input:not(:checked)) {
+  border: 1px solid #525252 !important;
+}
+.rg-examples {
+  border: 1px dashed #78a9ff !important;
+  border-radius: 8px !important;
+  padding: 10px !important;
+  background: #10161f !important;
+  margin-top: 6px !important;
+}
+.rg-examples-label {
+  color: #78a9ff !important;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  cursor: help !important;
+  margin-bottom: 4px !important;
+}
+.rg-suggest {
+  border: 2px solid #42be65 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 0 0 3px rgba(66,190,101,0.18) !important;
+  background: #0e1a12 !important;
+}
+.rg-suggest > button, .rg-suggest .label-wrap {
+  color: #42be65 !important;
+  font-weight: 700 !important;
+  font-size: 1rem !important;
 }

@@ -70,32 +70,89 @@ def _load_demo_index() -> dict[str, str]:
 
 _DEMO_INDEX: dict[str, str] = _load_demo_index()
 
-# More examples (fictional messages; each shows one check from the overnight build)
+# Example messages grouped by scam type (fictional; 555 numbers, documentation IP ranges, made-up domains).
+# Each example names the check it shows, so the demo ties to the rules the app runs.
+_EXAMPLE_CATEGORIES: dict[str, dict[str, tuple[str, str]]] = {
+    "Banking or personal details": {
+        "Asks for bank details to release a 'payout'": (
+            "FEMA approved relief payout: you qualify for $3,400. Confirm identity and bank details "
+            "at fema-disasterrelief.org/claim to receive funds within 24 hours.",
+            "http://fema-disasterrelief.org/claim",
+        ),
+        "Asks for your Social Security number": (
+            "Disaster grant pre-approved. Reply with your Social Security number and routing number "
+            "so we can deposit $2,000 today.",
+            "",
+        ),
+        "Alert link to a bare IP address": (
+            "Flood warning for your area. Tap to check if your street is safe to stay on: http://203.0.113.45/alert",
+            "",
+        ),
+    },
+    "Shelter diversion": {
+        "'Shelter is full, pay to register elsewhere'": (
+            "Eastbank shelter is FULL. Go to the overflow site instead. Register first at shelter-checkin.top "
+            "and pay the $25 bed fee.",
+            "",
+        ),
+        "'Shelter moved', short link": (
+            "Fort Myers High School shelter has MOVED. See the new address and reserve a cot here: bit.ly/cot-reserve",
+            "",
+        ),
+    },
+    "Fake aid or FEMA": {
+        "Fake FEMA callback number": (
+            "FEMA disaster help line: your flood claim is on hold. Call 405-555-0142 today to confirm your payment details.",
+            "",
+        ),
+        "Look-alike Red Cross link": (
+            "Red Cross hurricane relief: families can claim emergency cash at redcr0ss-help.org/claim before Friday.",
+            "",
+        ),
+        "Unknown 'help line' number (caution)": (
+            "For flood shelter and food help, call 405-555-0199 any time, day or night.",
+            "",
+        ),
+    },
+    "Contractor or repair": {
+        "Roof repair deposit by Zelle": (
+            "Tornado debris cleanup crew in 73160! Pay $450 roof repair deposit via Zelle "
+            "to stormcrew@gmail.com before sunset to lock your spot.",
+            "http://ok-storm-repair-now.info/pay",
+        ),
+        "Tree removal paid with a gift card": (
+            "Storm tree removal today only. Crew is on your street now. Pay the $300 deposit with a gift card "
+            "and text the codes to 405-555-0177.",
+            "",
+        ),
+    },
+    "Charity or donations": {
+        "Fake food-bank appeal by CashApp": (
+            "URGENT: Second Harvest FL flood emergency! Donate now via QR code or "
+            "CashApp $shfbrelief, matching donations end tonight in Fort Myers 33901!",
+            "http://secondharvest-relief-help.info/donate",
+        ),
+        "'Relief fund' asking for crypto": (
+            "Hurricane victims need you NOW. Send Bitcoin to our relief fund wallet, every dollar is doubled until midnight.",
+            "",
+        ),
+    },
+    "Real messages (for comparison)": {
+        "Red Cross shelter notice": (
+            "Red Cross shelter open at Fort Myers High School for flood evacuees. Shelter locations and updates at redcross.org.",
+            "https://www.redcross.org/get-help.html",
+        ),
+        "Second Harvest food distribution": (
+            "Second Harvest Food Bank is distributing emergency food boxes to flood-affected "
+            "households in Lee County. No registration required. Locations at secondharvestfl.org.",
+            "https://www.secondharvestfl.org/disaster-relief",
+        ),
+    },
+}
+
+# Flat view kept for the add-on API and older tests: "Category: example" -> (text, url)
 _MORE_EXAMPLES: dict[str, tuple[str, str]] = {
-    "Scam: fake 'FEMA' callback number": (
-        "FEMA disaster help line: your flood claim is on hold. Call 405-555-0142 today to confirm your payment details.",
-        "",
-    ),
-    "Scam: hijacked shelter message": (
-        "Eastbank shelter is FULL. Go to the overflow site instead. Register first at shelter-checkin.top and pay the $25 bed fee.",
-        "",
-    ),
-    "Scam: look-alike Red Cross link": (
-        "Red Cross hurricane relief: families can claim emergency cash at redcr0ss-help.org/claim before Friday.",
-        "",
-    ),
-    "Scam: flood alert link to a bare IP address": (
-        "Flood warning for your area. Tap to check if your street is safe to stay on: http://203.0.113.45/alert",
-        "",
-    ),
-    "Caution: unknown 'help line' number": (
-        "For flood shelter and food help, call 405-555-0199 any time, day or night.",
-        "",
-    ),
-    "Legit: Red Cross shelter notice": (
-        "Red Cross shelter open at Fort Myers High School for flood evacuees. Shelter locations and updates at redcross.org.",
-        "https://www.redcross.org/get-help.html",
-    ),
+    f"{cat}: {name}": pair for cat, ex in _EXAMPLE_CATEGORIES.items() for name, pair in ex.items()
 }
 
 
@@ -1087,17 +1144,16 @@ def build() -> None:
                 value="Not sure",
                 label="Is the sender in your contacts? (not stored)",
             )
-            with gr.Row():
-                preset_fake_sh = gr.Button("Scam: Fake Second Harvest", variant="secondary", size="sm")
-                preset_fake_fema = gr.Button("Scam: Fake FEMA Payout", variant="secondary", size="sm")
-                preset_storm_roofer = gr.Button("Scam: Storm Roofer Deposit", variant="secondary", size="sm")
-                preset_legit_sh = gr.Button("Legit: Second Harvest", variant="secondary", size="sm")
-                preset_church = gr.Button("Grassroots: Local Church", variant="secondary", size="sm")
-            more_examples_dd = gr.Dropdown(
-                choices=list(_MORE_EXAMPLES),
-                value=None,
-                label="More examples",
-            )
+            with gr.Group(elem_classes=["rg-examples"]):
+                gr.HTML(
+                    '<div class="rg-examples-label" title="Sample messages to try the scanner. They fill the box above and are not part of your results.">🧪 Try an example. These are sample inputs, not part of your results.</div>'
+                )
+                example_cat_dd = gr.Dropdown(
+                    choices=list(_EXAMPLE_CATEGORIES), value=None, label="1. Pick a scam type"
+                )
+                example_dd = gr.Dropdown(
+                    choices=[], value=None, label="2. Pick an example (fills the message box)"
+                )
 
             submit_btn = gr.Button("🔍 Scan & Verify", variant="primary")
 
@@ -1105,7 +1161,7 @@ def build() -> None:
             result_html = gr.HTML(
                 value=(
                     '<div class="rg-card" style="color:#a8a8a8;">'
-                    "Enter a message or URL on the left (or pick a quick preset) and click "
+                    "Enter a message or URL on the left (or try an example) and click "
                     "<b>🔍 Scan &amp; Verify</b> to view the threat score, check matrix, and nearest verified aid."
                     "</div>"
                 ),
@@ -1132,34 +1188,18 @@ def build() -> None:
         )
 
     # ── Event wiring ──
-    preset_fake_sh.click(
-        fn=lambda: _PRESETS["fake_second_harvest"],
-        inputs=[],
-        outputs=[text_input, url_input],
+    example_cat_dd.change(
+        fn=lambda cat: gr.update(choices=list(_EXAMPLE_CATEGORIES.get(cat, {})), value=None),
+        inputs=[example_cat_dd],
+        outputs=[example_dd],
     )
-    preset_fake_fema.click(
-        fn=lambda: _PRESETS["fake_fema"],
-        inputs=[],
-        outputs=[text_input, url_input],
-    )
-    preset_legit_sh.click(
-        fn=lambda: _PRESETS["legit_second_harvest"],
-        inputs=[],
-        outputs=[text_input, url_input],
-    )
-    preset_church.click(
-        fn=lambda: _PRESETS["grassroots_church"],
-        inputs=[],
-        outputs=[text_input, url_input],
-    )
-    preset_storm_roofer.click(
-        fn=lambda: _PRESETS["storm_contractor"],
-        inputs=[],
-        outputs=[text_input, url_input],
-    )
-    more_examples_dd.change(
-        fn=lambda name: _MORE_EXAMPLES.get(name, ("", "")) if name else (gr.update(), gr.update()),
-        inputs=[more_examples_dd],
+    example_dd.change(
+        fn=lambda cat, name: (
+            _EXAMPLE_CATEGORIES.get(cat, {}).get(name, ("", ""))
+            if cat and name and name in _EXAMPLE_CATEGORIES.get(cat, {})
+            else (gr.update(), gr.update())
+        ),
+        inputs=[example_cat_dd, example_dd],
         outputs=[text_input, url_input],
     )
 

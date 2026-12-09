@@ -5,8 +5,9 @@ from ui.suggestions import submit_suggestion, list_suggestions, approve_suggesti
 
 
 def build_submit_form() -> None:
-    with gr.Accordion("➕ Suggest an aid site (goes to coordinator review, not the map)", open=False):
+    with gr.Accordion("➕ Know an aid site or pop-up centre? Suggest it here (a coordinator checks it before it goes on the map)", elem_classes=["rg-suggest"], open=False):
         gr.Markdown(
+            "**Anyone can suggest a site.** "
             "Suggestions stay pending until a coordinator approves them. "
             "They never change a verified site. Your contact is only shown to coordinators."
         )
