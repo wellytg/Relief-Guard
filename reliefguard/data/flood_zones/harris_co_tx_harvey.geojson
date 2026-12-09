@@ -1,0 +1,71 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-95.52, 29.73],
+            [-95.42, 29.73],
+            [-95.42, 29.81],
+            [-95.52, 29.81],
+            [-95.52, 29.73]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "AE",
+        "county": "Harris County",
+        "state": "TX",
+        "event": "Hurricane Harvey 2017",
+        "description": "Buffalo Bayou AE flood zone — 1% annual chance floodplain, heavily inundated during Harvey (Aug 2017). Depths reached 3–5 ft in residential areas along the bayou corridor."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-95.74, 29.78],
+            [-95.62, 29.78],
+            [-95.62, 29.88],
+            [-95.74, 29.88],
+            [-95.74, 29.78]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "AE",
+        "county": "Harris County",
+        "state": "TX",
+        "event": "Hurricane Harvey 2017",
+        "description": "Addicks/Barker Reservoir spillway AE zone — controlled releases from Addicks and Barker reservoirs during Harvey caused unprecedented downstream flooding in west Houston neighborhoods."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-95.28, 29.62],
+            [-95.14, 29.62],
+            [-95.14, 29.72],
+            [-95.28, 29.72],
+            [-95.28, 29.62]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "X (shaded)",
+        "county": "Harris County",
+        "state": "TX",
+        "event": "Hurricane Harvey 2017",
+        "description": "Clear Creek / Galveston Bay fringe zone — moderate flood risk area (0.2% annual chance). Storm surge from Harvey backed water inland along Clear Creek, flooding areas outside the mapped AE boundary."
+      }
+    }
+  ]
+}

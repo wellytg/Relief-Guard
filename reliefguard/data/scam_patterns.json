@@ -1,0 +1,73 @@
+[
+  {
+    "pattern_id": "URGENCY_DEADLINE",
+    "description": "Artificial time pressure — deadline tonight, act now, limited time",
+    "signal": "urgency_pressure",
+    "weight": 0.8,
+    "keywords": ["urgent", "act now", "before midnight", "ends tonight", "limited time", "hurry", "immediately"]
+  },
+  {
+    "pattern_id": "PERSONAL_PAYMENT",
+    "description": "Requests payment via personal channels: Zelle, CashApp, Venmo, wire transfer to individual",
+    "signal": "urgency_pressure",
+    "weight": 0.9,
+    "keywords": ["zelle", "cashapp", "venmo", "cash app", "wire transfer", "western union", "moneygram", "paypal.me"]
+  },
+  {
+    "pattern_id": "NEW_DOMAIN",
+    "description": "Domain registered within 30 days of the disaster event — high fraud indicator",
+    "signal": "template_match",
+    "weight": 0.85,
+    "keywords": [],
+    "domain_age_threshold_days": 30
+  },
+  {
+    "pattern_id": "FEMA_IMPERSONATION",
+    "description": "Claims FEMA affiliation or government approval for cash payout",
+    "signal": "impersonation",
+    "weight": 0.95,
+    "keywords": ["fema approved", "fema authorized", "government relief check", "disaster payout", "federal relief funds"]
+  },
+  {
+    "pattern_id": "NGO_IMPERSONATION",
+    "description": "Uses well-known NGO names (Red Cross, UNICEF, Red Crescent) with unofficial contact methods",
+    "signal": "impersonation",
+    "weight": 0.9,
+    "keywords": ["red cross", "unicef", "red crescent", "salvation army", "oxfam"]
+  },
+  {
+    "pattern_id": "QR_CODE_PAYMENT",
+    "description": "Solicits donation via QR code with no traceable destination",
+    "signal": "urgency_pressure",
+    "weight": 0.75,
+    "keywords": ["qr code", "scan to donate", "scan here", "qr below"]
+  },
+  {
+    "pattern_id": "IDENTITY_HARVEST",
+    "description": "Requests SSN, bank account, or personal identity details to 'receive' funds",
+    "signal": "impersonation",
+    "weight": 0.95,
+    "keywords": ["bank details", "confirm identity", "social security", "account number", "routing number", "claim your funds"]
+  },
+  {
+    "pattern_id": "TEMPLATE_FLOOD_GENERIC",
+    "description": "Generic flood appeal reused across multiple disasters with minimal location specificity",
+    "signal": "template_match",
+    "weight": 0.7,
+    "keywords": ["flood victims need help", "100% goes to families", "on the ground helping", "your donation saves lives today"]
+  },
+  {
+    "pattern_id": "GEO_IMPLAUSIBLE",
+    "description": "Claims local ground presence but contact details or domain registered in distant jurisdiction",
+    "signal": "geo_implausible",
+    "weight": 0.8,
+    "keywords": []
+  },
+  {
+    "pattern_id": "GMAIL_NONPROFIT",
+    "description": "Nonprofit solicitation using free webmail (Gmail, Yahoo, Hotmail) as primary contact",
+    "signal": "urgency_pressure",
+    "weight": 0.65,
+    "keywords": ["@gmail.com", "@yahoo.com", "@hotmail.com", "@outlook.com"]
+  }
+]

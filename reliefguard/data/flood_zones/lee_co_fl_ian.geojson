@@ -1,0 +1,71 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-82.22, 26.42],
+            [-81.98, 26.42],
+            [-81.98, 26.56],
+            [-82.22, 26.56],
+            [-82.22, 26.42]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "VE",
+        "county": "Lee County",
+        "state": "FL",
+        "event": "Hurricane Ian 2022",
+        "description": "Fort Myers Beach coastal VE zone — velocity wave action zone on the Gulf of Mexico shoreline. Hurricane Ian made landfall near here on Sep 28 2022 as Cat 4; storm surge of 12–18 ft obliterated structures in this zone."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-82.05, 26.56],
+            [-81.84, 26.56],
+            [-81.84, 26.70],
+            [-82.05, 26.70],
+            [-82.05, 26.56]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "AE",
+        "county": "Lee County",
+        "state": "FL",
+        "event": "Hurricane Ian 2022",
+        "description": "Caloosahatchee River AE zone — 1% annual chance floodplain along the river corridor through Cape Coral and Fort Myers. Ian's surge pushed saltwater 10–12 miles inland along this corridor."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-82.18, 26.68],
+            [-82.00, 26.68],
+            [-82.00, 26.78],
+            [-82.18, 26.78],
+            [-82.18, 26.68]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "AE",
+        "county": "Lee County",
+        "state": "FL",
+        "event": "Hurricane Ian 2022",
+        "description": "Pine Island Sound AE zone — low-lying barrier island and estuary area. Ian's storm surge completely overwashed portions of Pine Island; this zone experienced 8–12 ft inundation above ground level."
+      }
+    }
+  ]
+}

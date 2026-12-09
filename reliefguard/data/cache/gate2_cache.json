@@ -1,0 +1,98 @@
+{
+  "scam_001": {
+    "urgency_pressure": 0.9,
+    "impersonation": 0.7,
+    "geo_implausible": 0.2,
+    "template_match": 0.8,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "scam_002": {
+    "urgency_pressure": 0.7,
+    "impersonation": 0.0,
+    "geo_implausible": 0.3,
+    "template_match": 0.0,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "scam_003": {
+    "urgency_pressure": 0.8,
+    "impersonation": 0.1,
+    "geo_implausible": 0.2,
+    "template_match": 0.7,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "scam_004": {
+    "urgency_pressure": 0.8,
+    "impersonation": 0.6,
+    "geo_implausible": 0.1,
+    "template_match": 0.3,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "legit_001": {
+    "urgency_pressure": 0.6,
+    "impersonation": 0.1,
+    "geo_implausible": 0.0,
+    "template_match": 0.4,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "legit_002": {
+    "urgency_pressure": 0.9,
+    "impersonation": 0.0,
+    "geo_implausible": 0.1,
+    "template_match": 0.7,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "legit_003": {
+    "urgency_pressure": 0.3,
+    "impersonation": 0.1,
+    "geo_implausible": 0.0,
+    "template_match": 0.2,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "coord_001": {
+    "urgency_pressure": 0.8,
+    "impersonation": 0.1,
+    "geo_implausible": 0.8,
+    "template_match": 0.7,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "coord_002": {
+    "urgency_pressure": 0.8,
+    "impersonation": 0.2,
+    "geo_implausible": 0.1,
+    "template_match": 0.3,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "coord_003": {
+    "urgency_pressure": 0.8,
+    "impersonation": 0.2,
+    "geo_implausible": 0.1,
+    "template_match": 0.3,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "live_5fa1943d4108": {
+    "urgency_pressure": 0.8,
+    "impersonation": 0.2,
+    "geo_implausible": 0.1,
+    "template_match": 0.7,
+    "gate2_error": false,
+    "from_cache": true
+  },
+  "live_ab1b9069f525": {
+    "urgency_pressure": 0.7,
+    "impersonation": 0.1,
+    "geo_implausible": 0.2,
+    "template_match": 0.5,
+    "gate2_error": false,
+    "from_cache": true
+  }
+}

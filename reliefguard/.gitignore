@@ -1,0 +1,70 @@
+﻿# ============================================
+# ReliefGuard — .gitignore
+# ============================================
+
+# ── Secrets & environment ───────────────────
+.env
+.env.*
+!.env.example
+*.env
+env.local
+.env.local
+.env.*.local
+ibmcloud-credentials.json
+ibm-credentials.env
+*-credentials.json
+*apikey*
+*api-key*
+*api_key*
+secrets.json
+secrets.yaml
+secrets.yml
+credentials.json
+credentials.yaml
+
+# ── Python build artefacts ──────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# ── Virtual environments ────────────────────
+venv/
+env/
+ENV/
+.venv/
+.venv
+
+# ── Pytest / test tooling ───────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ── Runtime-generated data (never commit) ───
+# Audit log grows unboundedly and contains run-specific refs
+data/audit_log.jsonl
+
+# ── IDE & OS ────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*.swo
+*~
+
+# ── Logs & temporaries ───────────────────────
+*.log
+*.tmp
+*.temp
+*.bak
+.backup/
+
+# ── Distribution / packaging ─────────────────
+dist/
+build/
+*.egg-info/
+
+# Keep pre-scored Granite cache (committed intentionally)
+!data/cache/gate2_cache.json

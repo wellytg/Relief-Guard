@@ -1,0 +1,71 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-82.60, 35.52],
+            [-82.48, 35.52],
+            [-82.48, 35.62],
+            [-82.60, 35.62],
+            [-82.60, 35.52]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "AE",
+        "county": "Buncombe County",
+        "state": "NC",
+        "event": "Hurricane Helene 2024",
+        "description": "French Broad River AE zone through Asheville — 1% annual chance floodplain. Helene (Sep 27 2024) produced catastrophic inland flooding; the French Broad crested 24.67 ft above flood stage, with 20–25 ft inundation along this corridor."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-82.55, 35.43],
+            [-82.42, 35.43],
+            [-82.42, 35.53],
+            [-82.55, 35.53],
+            [-82.55, 35.43]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "AE",
+        "county": "Buncombe County",
+        "state": "NC",
+        "event": "Hurricane Helene 2024",
+        "description": "Swannanoa River AE zone (Black Mountain to Asheville confluence) — Helene produced extreme rainfall (20–30 in) in the Blue Ridge highlands; the Swannanoa reached record stages and destroyed the River Arts District in Asheville."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-82.68, 35.60],
+            [-82.56, 35.60],
+            [-82.56, 35.68],
+            [-82.68, 35.68],
+            [-82.68, 35.60]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "X (shaded)",
+        "county": "Buncombe County",
+        "state": "NC",
+        "event": "Hurricane Helene 2024",
+        "description": "North Fork reservoir watershed moderate-risk zone — 0.2% annual chance. Helene's unprecedented rainfall overwhelmed culverts and triggered debris flows throughout this zone, inundating areas with no prior flood history."
+      }
+    }
+  ]
+}

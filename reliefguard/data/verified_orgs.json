@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Greater Houston Community Foundation",
+    "aliases": ["GHCF", "Greater Houston Community Foundation Flood Relief"],
+    "domain": "ghcf.org",
+    "ein": "76-0538781",
+    "type": "community_foundation",
+    "verified_token": "GHCF-FLOOD-2024"
+  },
+  {
+    "name": "Second Harvest Food Bank of Central Florida",
+    "aliases": ["Second Harvest", "Second Harvest FL"],
+    "domain": "secondharvestfl.org",
+    "ein": "59-2459606",
+    "type": "food_bank",
+    "verified_token": "SHFB-FL-DR-2024"
+  },
+  {
+    "name": "SBP",
+    "aliases": ["St. Bernard Project", "SBP USA"],
+    "domain": "sbpusa.org",
+    "ein": "26-1388005",
+    "type": "disaster_recovery",
+    "verified_token": "SBP-DR-2024"
+  },
+  {
+    "name": "American Red Cross",
+    "aliases": ["Red Cross", "ARC"],
+    "domain": "redcross.org",
+    "ein": "53-0196605",
+    "type": "humanitarian",
+    "verified_token": "ARC-2024"
+  },
+  {
+    "name": "Direct Relief",
+    "aliases": ["Direct Relief International"],
+    "domain": "directrelief.org",
+    "ein": "95-1831116",
+    "type": "medical_humanitarian",
+    "verified_token": "DR-MED-2024"
+  },
+  {
+    "name": "World Central Kitchen",
+    "aliases": ["WCK"],
+    "domain": "wck.org",
+    "ein": "27-3521132",
+    "type": "food_disaster_relief",
+    "verified_token": "WCK-2024"
+  }
+]

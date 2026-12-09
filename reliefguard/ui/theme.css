@@ -1,0 +1,111 @@
+/* ui/theme.css — ReliefGuard Carbon dark palette + IBM Plex fonts (D10) */
+
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap');
+
+/* ── Carbon dark colour tokens ─────────────────────────────────────────── */
+:root {
+  --rg-bg:        #161616;
+  --rg-panel:     #262626;
+  --rg-border:    #3d3d3d;
+  --rg-text:      #F4F4F4;
+  --rg-muted:     #8d8d8d;
+
+  --rg-red:       #da1e28;
+  --rg-red-bg:    #2d0709;
+  --rg-amber:     #f1c21b;
+  --rg-amber-bg:  #302408;
+  --rg-green:     #24a148;
+  --rg-green-bg:  #071c0e;
+}
+
+/* ── Global Gradio overrides ────────────────────────────────────────────── */
+.gradio-container {
+  background: #161616 !important;
+  color: #F4F4F4 !important;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif !important;
+}
+
+/* ── rg-card — Carbon dark panel ──────────────────────────────────────── */
+.rg-card {
+  background:    var(--rg-panel);
+  border:        1px solid var(--rg-border);
+  border-radius: 4px;
+  padding:       16px;
+  color:         var(--rg-text);
+  font-family:   'IBM Plex Sans', system-ui, sans-serif;
+}
+
+/* ── Segmented score bar ────────────────────────────────────────────────── */
+.rg-score-bar {
+  position:      relative;
+  display:       flex;
+  width:         100%;
+  height:        20px;
+  border-radius: 10px;
+  overflow:      visible;
+  gap:           0;
+}
+
+/* Left segment — scam (red), rounded left end */
+.rg-score-bar .rg-segment-scam {
+  flex:              0 0 30%;
+  background:        var(--rg-red);
+  border-radius:     10px 0 0 10px;
+}
+
+/* Middle segment — suspicious (amber), flat ends */
+.rg-score-bar .rg-segment-suspicious {
+  flex:              0 0 30%;
+  background:        var(--rg-amber);
+  border-radius:     0;
+}
+
+/* Right segment — legit (green), rounded right end */
+.rg-score-bar .rg-segment-legit {
+  flex:              0 0 40%;
+  background:        var(--rg-green);
+  border-radius:     0 10px 10px 0;
+}
+
+/* Score pointer — white triangle marker; position via inline left: XX% */
+.rg-score-pointer {
+  position:    absolute;
+  top:         -8px;
+  transform:   translateX(-50%);
+  width:       0;
+  height:      0;
+  border-left:  7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top:   10px solid #F4F4F4;
+}
+
+/* ── Signal chips ───────────────────────────────────────────────────────── */
+.rg-chip {
+  display:       inline-flex;
+  align-items:   center;
+  gap:           4px;
+  border-radius: 999px;
+  padding:       3px 10px;
+  font-size:     0.75rem;
+  font-weight:   600;
+  font-family:   'IBM Plex Sans', system-ui, sans-serif;
+  white-space:   nowrap;
+}
+
+.rg-chip-red {
+  background: var(--rg-red-bg);
+  color:      var(--rg-red);
+  border:     1px solid var(--rg-red);
+}
+
+.rg-chip-amber {
+  background: var(--rg-amber-bg);
+  color:      var(--rg-amber);
+  border:     1px solid var(--rg-amber);
+}
+
+.rg-chip-green {
+  background: var(--rg-green-bg);
+  color:      var(--rg-green);
+  border:     1px solid var(--rg-green);
+}

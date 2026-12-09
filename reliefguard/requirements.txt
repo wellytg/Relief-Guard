@@ -1,0 +1,11 @@
+gradio>=4.0
+ibm-watsonx-ai>=0.2
+presidio-anonymizer>=2.2
+presidio-analyzer>=2.2
+requests>=2.31
+python-whois>=0.8
+tldextract>=5.1
+python-dotenv>=1.0
+pytest>=7.4
+pgeocode>=0.4
+folium>=0.15
