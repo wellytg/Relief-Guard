@@ -20,9 +20,10 @@ def test_regex_fallback_still_strips_pii(monkeypatch):
     assert "239-555-0101" not in out and "a@b.com" not in out
 
 
-def test_dockerfile_uses_small_model_and_no_pytest_in_runtime():
+def test_dockerfile_uses_full_model_and_no_pytest_in_runtime():
     docker = (ROOT / "Dockerfile").read_text(encoding="utf-8")
-    assert "en_core_web_sm" in docker and "en_core_web_lg" not in docker
+    assert "spacy download en_core_web_lg" in docker and "RG_SPACY_MODEL=en_core_web_lg" in docker
+    assert "en_core_web_sm" not in docker
     reqs = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert "pytest" not in reqs
     ignore = (ROOT / ".dockerignore").read_text(encoding="utf-8").split()
