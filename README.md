@@ -82,6 +82,7 @@ People who are scared and rushed can't tell which messages and shelters are real
 Every message passes through three gates. Code decides; the model only advises.
 
 ```mermaid
+%%{init: {"flowchart": {"htmlLabels": false}} }%%
 flowchart TD
     A["Message + optional link and ZIP"] --> G1
     G1["GATE 1 · code<br/>Strips personal details<br/>Checks links and phone numbers<br/>Checks the organisation<br/>Flags risky payments"]
