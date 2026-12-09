@@ -248,7 +248,7 @@ def analyze_url(
 
 # Patterns for untraceable / personal payment methods
 _PERSONAL_PAYMENT_RE = re.compile(
-    r"\b(zelle|cashapp|cash\s*app|venmo|paypal\.me|gift\s*card|crypto|bitcoin|wire\s*transfer|send\s*cash|western\s*union|moneygram)\b"
+    r"\b(zelle|cashapp|cash\s*app|venmo|paypal\.me|gift[\s-]*cards?|crypto|bitcoin|wire\s*transfer|send\s*cash|western\s*union|moneygram)\b"
     r"|gmail\.com|yahoo\.com|hotmail\.com|outlook\.com",
     re.IGNORECASE,
 )

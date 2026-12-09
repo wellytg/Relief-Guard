@@ -348,7 +348,7 @@ def render_score_bar_html(score: int) -> str:
     """Render segmented Carbon trust score bar with positioned pointer."""
     clamped = max(0, min(100, int(score)))
     return (
-        '<div class="rg-score-bar">'
+        f'<div class="rg-score-bar" role="img" aria-label="Score {clamped} out of 100. 0 to 30 is scam, 31 to 60 is suspicious, 61 to 100 is likely legitimate.">'
         '<div class="rg-segment-scam" title="0–30: Scam"></div>'
         '<div class="rg-segment-suspicious" title="31–60: Suspicious"></div>'
         '<div class="rg-segment-legit" title="61–100: Likely Legitimate"></div>'
@@ -396,7 +396,7 @@ def render_check_matrix_html(checks: list[dict]) -> str:
 def render_signal_chips_html(signals: list[str], score: int) -> str:
     """Render Carbon signal chips (.rg-chip-red / amber / green)."""
     if not signals:
-        return '<span class="rg-chip rg-chip-green">No risk signals triggered</span>'
+        return '<span class="rg-chip rg-chip-green">✅ No risk signals triggered</span>'
 
     chips: list[str] = []
     for sig in signals:
@@ -405,11 +405,14 @@ def render_signal_chips_html(signals: list[str], score: int) -> str:
         low = text.lower()
         if "verified organisation" in low or "official" in low:
             cls = "rg-chip-green"
+            icon = "✅ "
         elif text.startswith("(code)") or score <= 30:
             cls = "rg-chip-red"
+            icon = "🛑 "
         else:
             cls = "rg-chip-amber"
-        chips.append(f'<span class="rg-chip {cls}">{safe}</span>')
+            icon = "⚠️ "
+        chips.append(f'<span class="rg-chip {cls}">{icon}{safe}</span>')
     return f'<div class="rg-chips-wrap">{"".join(chips)}</div>'
 
 
@@ -651,13 +654,45 @@ def _render_weather_html(lat: float, lon: float, county_label: str) -> str:
         )
 
 
+def _verdict_icon(status: str) -> str:
+    """Icon shown next to each verdict word, so the meaning never depends on colour alone."""
+    return "🛑" if status == "SCAM" else "⚠️" if status == "SUSPICIOUS" else "✅" if status == "LIKELY LEGITIMATE" else "❔"
+
+
+_NEARBY_HEADINGS = {
+    "SCAM": ("rg-nearby-scam", "🛑 Don't reply or pay. Use verified help instead:"),
+    "SUSPICIOUS": ("rg-nearby-uncertain", "⚠️ Not sure? Go straight to verified help:"),
+    "LEGIT_VERIFIED": ("rg-nearby-legit", "✅ This matches a verified organisation. Nearest verified help:"),
+    "LEGIT": ("rg-nearby-legit", "✅ This looks legitimate. Nearest verified help:"),
+}
+
+
+def _render_nearby_html(status: str, nearest_site: dict | None, verified_org: bool) -> str:
+    """'Verified help nearby' banner, shown on every verdict in the same place; the wording depends on the verdict."""
+    key = status if status != "LIKELY LEGITIMATE" else ("LEGIT_VERIFIED" if verified_org else "LEGIT")
+    cls, heading = _NEARBY_HEADINGS.get(key, _NEARBY_HEADINGS["SUSPICIOUS"])
+    open_div = f'<div class="rg-banner rg-nearby {cls}" role="region" aria-label="Verified help nearby">'
+    head = f"<b>{html.escape(heading)}</b> "
+    if not nearest_site:
+        return open_div + head + "No verified site found near this message. Enter your ZIP above to see verified sites on the map." + "</div>"
+    name = html.escape(str(nearest_site.get("name", "Verified site")))
+    site_type = html.escape(str(nearest_site.get("type", "?")))
+    minutes = html.escape(str(nearest_site.get("checkin_minutes_ago", "?")))
+    dist_mi = nearest_site.get("distance_mi")
+    dist_txt = f"{float(dist_mi):.2f} mi away, " if isinstance(dist_mi, (int, float)) else ""
+    address = html.escape(str(nearest_site.get("address") or "—"))
+    phone = html.escape(str(nearest_site.get("phone") or "—"))
+    dir_url = _maps_directions_url(float(nearest_site["lat"]), float(nearest_site["lon"]))
+    return (open_div + head
+            + f"{name} ({site_type}, {dist_txt}checked in {minutes} min ago)<br>"
+            + "<span class='rg-nearby-detail'>"
+            + f"📍 {address} · 📞 {phone} · "
+            + f'<a href="{dir_url}" target="_blank" rel="noopener noreferrer">Directions (Google Maps) ↗</a>'
+            + "</span></div>")
+
+
 def _render_result(result: dict, nearest_site: dict | None = None) -> str:
     """Render Carbon dark VirusTotal/urlscan/Scamadviser-style Threat Verdict card."""
-    score = int(result["score"])
-    color = score_color(score)
-    status = status_label(score, bool(result.get("hard_floored")))
-    chip_cls = "rg-chip-red" if status == "SCAM" else ("rg-chip-amber" if status == "SUSPICIOUS" else "rg-chip-green")
-
     unverified_banner = ""
     if result.get("unverified"):
         unverified_banner = (
@@ -666,25 +701,15 @@ def _render_result(result: dict, nearest_site: dict | None = None) -> str:
             "Fail-closed defaults were applied; verify independently."
             "</div>"
         )
+    score = int(result["score"])
+    color = score_color(score)
+    status = status_label(score, bool(result.get("hard_floored")))
+    chip_cls = "rg-chip-red" if status == "SCAM" else ("rg-chip-amber" if status == "SUSPICIOUS" else "rg-chip-green")
 
-    nearby_html = ""
-    if nearest_site and status in ("SCAM", "SUSPICIOUS"):
-        minutes = html.escape(str(nearest_site.get("checkin_minutes_ago", "?")))
-        dist_mi = nearest_site.get("distance_mi")
-        dist_txt = f"{float(dist_mi):.2f} mi away, " if isinstance(dist_mi, (int, float)) else ""
-        dir_url = _maps_directions_url(float(nearest_site["lat"]), float(nearest_site["lon"]))
-        nearby_html = (
-            '<div class="rg-banner rg-banner-green">'
-            f"✅ <b>Verified help nearby:</b> {html.escape(str(nearest_site['name']))} "
-            f"({html.escape(str(nearest_site.get('type', '?')))}, {dist_txt}"
-            f"checked in {minutes} min ago)<br>"
-            f"<span style='font-size:0.78rem;color:#c6f6d5'>"
-            f"📍 {html.escape(str(nearest_site.get('address') or '—'))} · "
-            f"📞 {html.escape(str(nearest_site.get('phone') or '—'))} · "
-            f'<a href="{dir_url}" target="_blank" rel="noopener noreferrer" '
-            f'style="color:#a7f0ba;font-weight:700;text-decoration:underline;">Directions (Google Maps) ↗</a>'
-            "</span></div>"
-        )
+    verified_org = any("verified organisation" in str(s).lower() for s in (result.get("signals") or []))
+    nearby_html = _render_nearby_html(status, nearest_site, verified_org)
+
+    icon = _verdict_icon(status)
 
     live_note = result.get("live_lookup_note")
     live_note_html = ""
@@ -708,7 +733,7 @@ def _render_result(result: dict, nearest_site: dict | None = None) -> str:
     return f"""
 {unverified_banner}
 {nearby_html}
-<div class="rg-card">
+<div class="rg-card" role="status" aria-live="polite" aria-label="Verdict: {status}, score {score} out of 100">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:10px;">
     <div style="display:flex;align-items:center;gap:14px;">
       <div style="background:#1c1c1c;border:2px solid {color};color:{color};border-radius:6px;
@@ -718,7 +743,7 @@ def _render_result(result: dict, nearest_site: dict | None = None) -> str:
       </div>
       <div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:1.15rem;font-weight:700;color:{color};">{status}</span>
+          <span style="font-size:1.15rem;font-weight:700;color:{color};">{icon} {status}</span>
           <span class="rg-chip {chip_cls}">Score {score}/100</span>
         </div>
         <div style="font-size:0.78rem;color:#a8a8a8;margin-top:2px;">
@@ -989,7 +1014,7 @@ def _on_submit(
                 pass
 
     nearest_site = None
-    if status in ("SCAM", "SUSPICIOUS") and _MAP_AVAILABLE:
+    if _MAP_AVAILABLE:
         try:
             sites = get_live_sites()
             nearest_site = _find_nearest_site(claim_lat, claim_lon, _guess_need_type(text), sites)
@@ -1101,7 +1126,7 @@ def build() -> None:
             weather_html = gr.HTML(value=init_weather_html, label="Weather & Flood Advisory")
 
     from core.advisory import hazard_choices, render_advisory_html
-    with gr.Accordion("🆘 What do I do now? Safety steps for your disaster", open=False):
+    with gr.Accordion("🆘 What do I do now? Safety steps for your disaster", open=False, elem_classes=["rg-donow"]):
         with gr.Row():
             adv_hazard = gr.Dropdown(choices=hazard_choices(), value="flood", label="Type of disaster", scale=1)
             adv_question = gr.Textbox(
