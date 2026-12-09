@@ -329,3 +329,15 @@ def score(
     _write_audit_log(result)
 
     return result
+
+def refresh_recommendation(result: dict) -> dict:
+    """Return a copy of result whose leading band sentence matches its final score (later checks may have changed the score)."""
+    result = dict(result)
+    rec = str(result.get("recommendation") or "")
+    bands = [_get_recommendation(s) for s in (0, 50, 100)]
+    new_band = _get_recommendation(int(result.get("score", 0)))
+    for band in bands:
+        if rec.startswith(band):
+            result["recommendation"] = new_band + rec[len(band):]
+            break
+    return result

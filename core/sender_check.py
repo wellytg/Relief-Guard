@@ -34,4 +34,6 @@ def apply_sender_context(result: dict, in_contacts: str | None) -> dict:
             "status": "INFO",
             "detail": "Not sure who sent it? Treat it as unknown until you can confirm."
         })
-    result["checks"] = checks; return result
+    result["checks"] = checks
+    from core.gate3_scorer import refresh_recommendation
+    return refresh_recommendation(result)

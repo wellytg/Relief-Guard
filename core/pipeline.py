@@ -74,6 +74,7 @@ def run(raw: RawInput) -> TrustResult:
         result = apply_link_caution(result, raw.get("text") or "", raw.get("url"))  # type: ignore[assignment]
         from core.scam_archive import apply_archive_match
         result = apply_archive_match(result, raw.get("text") or "", raw.get("url"))  # type: ignore[assignment]
+        result = gate3.refresh_recommendation(result)  # type: ignore[assignment]
         return result
 
     except Exception:  # noqa: BLE001
