@@ -713,3 +713,26 @@ html, body, .gradio-container, .gradio-container .main, .gradio-container .wrap 
     font-size: 2rem;
   }
 }
+
+/* Scam type chips (feature-addition) */
+.rg-scamtype {
+  display: inline-block;
+  padding: 6px 10px;
+  border: 1px solid #da1e28;
+  border-left: 4px solid #fa4d56;
+  border-radius: 6px;
+  background: rgba(218,30,40,0.12);
+  color: #ffd7d9 !important;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  max-width: 320px;
+}
+
+.rg-scamtype b {
+  color: #ffffff !important;
+}
+
+.rg-scamtype-why {
+  color: #ffb3b8 !important;
+  font-size: 0.74rem;
+}
