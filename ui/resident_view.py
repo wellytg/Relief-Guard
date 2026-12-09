@@ -1015,6 +1015,20 @@ def build() -> None:
             nearby_sites_html = gr.HTML(value=init_nearby_html, label="Nearby Verified Aid")
             weather_html = gr.HTML(value=init_weather_html, label="Weather & Flood Advisory")
 
+    from core.advisory import hazard_choices, render_advisory_html
+    with gr.Accordion("🆘 What do I do now? Safety steps for your disaster", open=False):
+        with gr.Row():
+            adv_hazard = gr.Dropdown(choices=hazard_choices(), value="flood", label="Type of disaster", scale=1)
+            adv_question = gr.Textbox(
+                label="Ask a question (optional; personal details are removed and nothing is stored)",
+                placeholder="Water is coming into my home. What should I do?",
+                scale=3,
+            )
+        adv_btn = gr.Button("Get advice", variant="primary")
+        adv_html = gr.HTML(value=render_advisory_html("flood"))
+        adv_btn.click(fn=_on_advice, inputs=[adv_hazard, adv_question], outputs=[adv_html])
+        adv_hazard.change(fn=lambda h: _on_advice(h, ""), inputs=[adv_hazard], outputs=[adv_html])
+
     gr.Markdown("---")
 
     # ── Scam & Legitimacy Scanner Section ──
@@ -1165,3 +1179,12 @@ def render_scam_types_html(scam_types: list[dict]) -> str:
             for t in scam_types
         )
         return f'<div style="display:flex;flex-wrap:wrap;gap:8px;">{chips}</div>'
+
+def _on_advice(hazard_key: str, question: str) -> str:
+    """Handle the "What do I do now?" panel: fixed official steps, plus a Granite answer if a question was asked."""
+    from core.advisory import ask, render_advisory_html
+    question = (question or "").strip()
+    if not question:
+        return render_advisory_html(hazard_key)
+    result = ask(hazard_key, question)
+    return render_advisory_html(hazard_key, result.get("ai_answer"), result.get("error"))
