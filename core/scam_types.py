@@ -108,7 +108,7 @@ def classify(
         phrase in sig for phrase in ("shortened", "new domain", "unverified domain", "malformed")
     ):
         matches["link"] = "Contains a link; open links only from official sites"
-    if _PHONE_RE.search(t):
+    if _PHONE_RE.search(t) and ("not on a verified list" in sig or "premium-rate" in sig):
         matches["callback"] = "Asks you to call or text a number from the message"
     if _URGENCY_RE.search(t) or "urgency" in sig:
         matches["urgency"] = "Uses pressure or a deadline"

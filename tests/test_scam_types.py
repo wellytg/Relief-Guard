@@ -14,7 +14,7 @@ def _keys(text, score=30, url="", signals=None):
     ("FEMA grant: verify your identity, send SSN and bank account to claim $750", 20, {"bank_id", "impersonation"}),
     ("Riverside shelter is closed, send families to 12 Oak St instead", 50, {"shelter_redirect"}),
     ("Roof repair after the storm, 50% deposit upfront by Cash App", 30, {"payment", "contractor"}),
-    ("For help call 405-555-0199", 80, {"callback"}),
+    ("For help call 405-555-0199", 65, set()),
     ("Donate to flood relief at www.redcross-help.xyz", 30, {"fake_charity", "link"}),
 ])
 def test_categories(text, score, expected):

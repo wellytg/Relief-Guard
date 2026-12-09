@@ -67,6 +67,9 @@ def run(raw: RawInput) -> TrustResult:
             checks=bundle.get("checks"),
             live_lookup_note=bundle.get("live_lookup_note"),
         )
+        # Deterministic callback-number caution (raw text, before any PII stripping)
+        from core.callback_check import apply_callback_caution
+        result = apply_callback_caution(dict(result), raw.get("text") or "")  # type: ignore[assignment]
         return result
 
     except Exception:  # noqa: BLE001
