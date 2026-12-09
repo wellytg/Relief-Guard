@@ -115,6 +115,9 @@ with gr.Blocks(title="ReliefGuard", fill_width=True) as app:
         with gr.TabItem("🛡️ Threat Feed & Shelter Gate"):
             coordinator_view.build()
             suggest_view.build_moderation_queue()
+            # Add-on API: other sites, chatbots or an SMS gateway can call /check_message for a JSON verdict
+            from core.public_api import check_message
+            gr.api(check_message, api_name="check_message")
 
     gr.HTML(
         '<div class="rg-footer">'

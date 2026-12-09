@@ -1,0 +1,172 @@
+{
+  "source_note": "Steps condensed from the official Ready.gov hazard pages (checked 2026-12-09). Not a substitute for instructions from local officials.",
+  "general_links": [
+    {
+      "label": "Local forecast and warnings (National Weather Service)",
+      "url": "https://www.weather.gov/"
+    },
+    {
+      "label": "Apply for federal disaster assistance",
+      "url": "https://www.disasterassistance.gov/"
+    },
+    {
+      "label": "Red Cross: find shelter and help",
+      "url": "https://www.redcross.org/get-help.html"
+    },
+    {
+      "label": "211: local help with food, housing and bills",
+      "url": "https://www.211.org/"
+    },
+    {
+      "label": "Report disaster fraud (US Dept. of Justice)",
+      "url": "https://www.justice.gov/disaster-fraud"
+    },
+    {
+      "label": "Report a scam (FTC)",
+      "url": "https://reportfraud.ftc.gov/"
+    }
+  ],
+  "hazards": {
+    "flood": {
+      "label": "Flood",
+      "source": "https://www.ready.gov/floods",
+      "now": [
+        "Find safe shelter right away when under a flood warning.",
+        "Evacuate immediately if told to, and never drive around barricades.",
+        "Stay out of floodwater; six inches of moving water can knock you down.",
+        "Never drive through floodwater; one foot of moving water can sweep a vehicle away.",
+        "If trapped in a car, stay inside; move to the roof only if water rises.",
+        "If trapped indoors, go to the highest level; never climb into a closed attic."
+      ],
+      "after": [
+        "Wait for authorities to say it is safe before returning home.",
+        "Avoid wading in floodwater; it may be contaminated and hide dangerous debris.",
+        "Do not touch wet electrical equipment or stand in water; turn off power if safe.",
+        "Wear heavy gloves, boots and a mask when cleaning mold or debris."
+      ]
+    },
+    "hurricane": {
+      "label": "Hurricane",
+      "source": "https://www.ready.gov/hurricanes",
+      "now": [
+        "If you are in an evacuation zone and told to leave, go immediately.",
+        "During high winds, shelter in a designated storm shelter or an interior room.",
+        "If trapped by flooding, go to the highest level; avoid closed attics.",
+        "Stay out of floodwater; six inches of fast-moving water can knock you down.",
+        "Never drive through floodwater; one foot of moving water can sweep a vehicle away.",
+        "Keep watching emergency alerts throughout the storm."
+      ],
+      "after": [
+        "Follow local officials for information and special instructions.",
+        "Do not touch wet electrical equipment; turn off power at the main breaker if safe.",
+        "Wear protective clothing and a mask when cleaning mold or debris.",
+        "Photograph damage and contact your insurance company."
+      ]
+    },
+    "tornado": {
+      "label": "Tornado",
+      "source": "https://www.ready.gov/tornadoes",
+      "now": [
+        "Go immediately to the safe place you picked in advance.",
+        "Stay away from windows, doors and outside walls.",
+        "Cover your head and neck with your arms; add furniture or blankets for cover.",
+        "Watch out for flying debris, which can cause serious injury.",
+        "In a car, park out of traffic, stay buckled and keep your head down.",
+        "Go to a public shelter if you cannot stay at home."
+      ],
+      "after": [
+        "Stay clear of fallen power lines and broken utility lines.",
+        "Text or use social media instead of calling to reach family.",
+        "Wear thick-soled shoes, long pants and gloves for cleanup; a mask for mold.",
+        "Follow alerts, NOAA Weather Radio and local authorities for updates."
+      ]
+    },
+    "wildfire": {
+      "label": "Wildfire",
+      "source": "https://www.ready.gov/wildfires",
+      "now": [
+        "Evacuate immediately if authorities tell you to.",
+        "If trapped, call 911, give your location and turn on lights for rescuers.",
+        "Use an N95 mask, or limit smoke by staying in a closed-off room.",
+        "Run a portable air cleaner in a room closed off from outside air.",
+        "Set central air to recirculate and close the outdoor air intake.",
+        "If it is smoky but you are not ordered out, stay indoors or go to a community building."
+      ],
+      "after": [
+        "Do not return home until authorities say it is safe.",
+        "Avoid hot ash, charred trees and embers; hidden heat pockets can burn you.",
+        "Wear long sleeves, long pants, gloves, thick-soled shoes and a respirator for cleanup.",
+        "Photograph and list damage, and contact your insurance company."
+      ]
+    },
+    "heat": {
+      "label": "Extreme heat",
+      "source": "https://www.ready.gov/heat",
+      "now": [
+        "Never leave people or pets in a closed car on a warm day.",
+        "If you have no air conditioning, go to a cooling center.",
+        "Drink plenty of fluids and wear loose, light-colored clothing.",
+        "Stay in shade and avoid hard activity in the midday heat.",
+        "Check on family, older adults and neighbors.",
+        "Keep pets in shade with cool water; hot pavement can hurt their feet."
+      ],
+      "after": [
+        "Heat stroke (above 103°F) is an emergency: call 911 or go to a hospital.",
+        "Move a heat-stroke victim to shade and cool the head, neck, armpits and groin.",
+        "For cramps or exhaustion, move somewhere cooler and sip water or a sports drink."
+      ]
+    },
+    "winter": {
+      "label": "Winter storm",
+      "source": "https://www.ready.gov/winter-weather",
+      "now": [
+        "Under a Winter Storm Warning, find shelter right away.",
+        "Stay off roads if you can; if trapped in your car, stay inside.",
+        "Limit time outside; wear layers and watch for frostbite and hypothermia.",
+        "Avoid overexertion when shoveling snow.",
+        "Never heat your home with a gas stove or oven.",
+        "Use generators only outdoors, at least 20 feet from windows and doors."
+      ],
+      "after": [
+        "For frostbite, get warm and soak in warm water; do not massage.",
+        "For hypothermia, get to a warm room and warm the chest, neck, head and groin first.",
+        "Body temperature below 95°F is an emergency: keep dry, wrapped up, and get help."
+      ]
+    },
+    "earthquake": {
+      "label": "Earthquake",
+      "source": "https://www.ready.gov/earthquakes",
+      "now": [
+        "Drop to your hands and knees, cover your head and neck, and hold on.",
+        "If inside, stay inside; do not run out or stand in a doorway.",
+        "In bed, turn face down and cover your head and neck with a pillow.",
+        "In a car, pull over, stop and set the parking brake.",
+        "Outside, move to open ground away from buildings, trees and power lines.",
+        "In a wheelchair or walker, lock the wheels, get low and cover your head."
+      ],
+      "after": [
+        "Expect aftershocks; drop, cover and hold on again if you feel one.",
+        "Leave a damaged building quickly and do not go back in.",
+        "If trapped, text, or knock on a pipe or wall, instead of shouting.",
+        "Watch for gas leaks, water leaks and downed power lines."
+      ]
+    },
+    "power": {
+      "label": "Power outage",
+      "source": "https://www.ready.gov/power-outages",
+      "now": [
+        "Keep freezers and refrigerators closed.",
+        "Use a generator only outdoors, at least 20 feet from windows.",
+        "Never heat your home with a gas stove or oven (carbon monoxide risk).",
+        "Unplug appliances and electronics to avoid power-surge damage.",
+        "If heat or cold is extreme, go to a community location with power.",
+        "Plan ahead for refrigerated medicine and powered medical devices."
+      ],
+      "after": [
+        "Throw out food that was at 40°F or above for two hours or more.",
+        "Discard refrigerated medicine after a day without power, unless the label says otherwise.",
+        "Ask your doctor or pharmacist for a new supply of discarded medicine."
+      ]
+    }
+  }
+}

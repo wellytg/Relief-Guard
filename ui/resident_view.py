@@ -70,6 +70,91 @@ def _load_demo_index() -> dict[str, str]:
 
 _DEMO_INDEX: dict[str, str] = _load_demo_index()
 
+# Example messages grouped by scam type (fictional; 555 numbers, documentation IP ranges, made-up domains).
+# Each example names the check it shows, so the demo ties to the rules the app runs.
+_EXAMPLE_CATEGORIES: dict[str, dict[str, tuple[str, str]]] = {
+    "Banking or personal details": {
+        "Asks for bank details to release a 'payout'": (
+            "FEMA approved relief payout: you qualify for $3,400. Confirm identity and bank details "
+            "at fema-disasterrelief.org/claim to receive funds within 24 hours.",
+            "http://fema-disasterrelief.org/claim",
+        ),
+        "Asks for your Social Security number": (
+            "Disaster grant pre-approved. Reply with your Social Security number and routing number "
+            "so we can deposit $2,000 today.",
+            "",
+        ),
+        "Alert link to a bare IP address": (
+            "Flood warning for your area. Tap to check if your street is safe to stay on: http://203.0.113.45/alert",
+            "",
+        ),
+    },
+    "Shelter diversion": {
+        "'Shelter is full, pay to register elsewhere'": (
+            "Eastbank shelter is FULL. Go to the overflow site instead. Register first at shelter-checkin.top "
+            "and pay the $25 bed fee.",
+            "",
+        ),
+        "'Shelter moved', short link": (
+            "Fort Myers High School shelter has MOVED. See the new address and reserve a cot here: bit.ly/cot-reserve",
+            "",
+        ),
+    },
+    "Fake aid or FEMA": {
+        "Fake FEMA callback number": (
+            "FEMA disaster help line: your flood claim is on hold. Call 405-555-0142 today to confirm your payment details.",
+            "",
+        ),
+        "Look-alike Red Cross link": (
+            "Red Cross hurricane relief: families can claim emergency cash at redcr0ss-help.org/claim before Friday.",
+            "",
+        ),
+        "Unknown 'help line' number (caution)": (
+            "For flood shelter and food help, call 405-555-0199 any time, day or night.",
+            "",
+        ),
+    },
+    "Contractor or repair": {
+        "Roof repair deposit by Zelle": (
+            "Tornado debris cleanup crew in 73160! Pay $450 roof repair deposit via Zelle "
+            "to stormcrew@gmail.com before sunset to lock your spot.",
+            "http://ok-storm-repair-now.info/pay",
+        ),
+        "Tree removal paid with a gift card": (
+            "Storm tree removal today only. Crew is on your street now. Pay the $300 deposit with a gift card "
+            "and text the codes to 405-555-0177.",
+            "",
+        ),
+    },
+    "Charity or donations": {
+        "Fake food-bank appeal by CashApp": (
+            "URGENT: Second Harvest FL flood emergency! Donate now via QR code or "
+            "CashApp $shfbrelief, matching donations end tonight in Fort Myers 33901!",
+            "http://secondharvest-relief-help.info/donate",
+        ),
+        "'Relief fund' asking for crypto": (
+            "Hurricane victims need you NOW. Send Bitcoin to our relief fund wallet, every dollar is doubled until midnight.",
+            "",
+        ),
+    },
+    "Real messages (for comparison)": {
+        "Red Cross shelter notice": (
+            "Red Cross shelter open at Fort Myers High School for flood evacuees. Shelter locations and updates at redcross.org.",
+            "https://www.redcross.org/get-help.html",
+        ),
+        "Second Harvest food distribution": (
+            "Second Harvest Food Bank is distributing emergency food boxes to flood-affected "
+            "households in Lee County. No registration required. Locations at secondharvestfl.org.",
+            "https://www.secondharvestfl.org/disaster-relief",
+        ),
+    },
+}
+
+# Flat view kept for the add-on API and older tests: "Category: example" -> (text, url)
+_MORE_EXAMPLES: dict[str, tuple[str, str]] = {
+    f"{cat}: {name}": pair for cat, ex in _EXAMPLE_CATEGORIES.items() for name, pair in ex.items()
+}
+
 
 def _make_item_id(text: str, url: str) -> str:
     """Return deterministic demo ID for known demo text, else live_<12-hex-chars>."""
@@ -828,6 +913,7 @@ def _on_submit(
     fresh_only: bool,
     live_lookup: bool,
     expand_map: bool = False,
+    in_contacts: str = "Not sure",
 ) -> tuple[str, str, str, str, str]:
     user_lat, user_lon, _ = _resolve_location(zip_code, flood_zone_key)
 
@@ -870,6 +956,8 @@ def _on_submit(
         user_lon=user_lon,
         live_lookup=live_lookup,
     )
+    from core.sender_check import apply_sender_context
+    result = apply_sender_context(result, in_contacts)
     score = int(result["score"])
     hard_floored = bool(result.get("hard_floored", False))
     status = status_label(score, hard_floored)
@@ -1012,6 +1100,20 @@ def build() -> None:
             nearby_sites_html = gr.HTML(value=init_nearby_html, label="Nearby Verified Aid")
             weather_html = gr.HTML(value=init_weather_html, label="Weather & Flood Advisory")
 
+    from core.advisory import hazard_choices, render_advisory_html
+    with gr.Accordion("🆘 What do I do now? Safety steps for your disaster", open=False):
+        with gr.Row():
+            adv_hazard = gr.Dropdown(choices=hazard_choices(), value="flood", label="Type of disaster", scale=1)
+            adv_question = gr.Textbox(
+                label="Ask a question (optional; personal details are removed and nothing is stored)",
+                placeholder="Water is coming into my home. What should I do?",
+                scale=3,
+            )
+        adv_btn = gr.Button("Get advice", variant="primary")
+        adv_html = gr.HTML(value=render_advisory_html("flood"))
+        adv_btn.click(fn=_on_advice, inputs=[adv_hazard, adv_question], outputs=[adv_html])
+        adv_hazard.change(fn=lambda h: _on_advice(h, ""), inputs=[adv_hazard], outputs=[adv_html])
+
     gr.Markdown("---")
 
     # ── Scam & Legitimacy Scanner Section ──
@@ -1037,12 +1139,21 @@ def build() -> None:
                 label="Live WHOIS / Redirect Check (falls back with note if offline)",
                 value=True,
             )
-            with gr.Row():
-                preset_fake_sh = gr.Button("Scam: Fake Second Harvest", variant="secondary", size="sm")
-                preset_fake_fema = gr.Button("Scam: Fake FEMA Payout", variant="secondary", size="sm")
-                preset_storm_roofer = gr.Button("Scam: Storm Roofer Deposit", variant="secondary", size="sm")
-                preset_legit_sh = gr.Button("Legit: Second Harvest", variant="secondary", size="sm")
-                preset_church = gr.Button("Grassroots: Local Church", variant="secondary", size="sm")
+            contacts_radio = gr.Radio(
+                choices=["Not sure", "Yes", "No"],
+                value="Not sure",
+                label="Is the sender in your contacts? (not stored)",
+            )
+            with gr.Group(elem_classes=["rg-examples"]):
+                gr.HTML(
+                    '<div class="rg-examples-label" title="Sample messages to try the scanner. They fill the box above and are not part of your results.">🧪 Try an example. These are sample inputs, not part of your results.</div>'
+                )
+                example_cat_dd = gr.Dropdown(
+                    choices=list(_EXAMPLE_CATEGORIES), value=None, label="1. Pick a scam type"
+                )
+                example_dd = gr.Dropdown(
+                    choices=[], value=None, label="2. Pick an example (fills the message box)"
+                )
 
             submit_btn = gr.Button("🔍 Scan & Verify", variant="primary")
 
@@ -1050,11 +1161,18 @@ def build() -> None:
             result_html = gr.HTML(
                 value=(
                     '<div class="rg-card" style="color:#a8a8a8;">'
-                    "Enter a message or URL on the left (or pick a quick preset) and click "
+                    "Enter a message or URL on the left (or try an example) and click "
                     "<b>🔍 Scan &amp; Verify</b> to view the threat score, check matrix, and nearest verified aid."
                     "</div>"
                 ),
                 label="Scan Verdict",
+            )
+            copy_box = gr.Textbox(
+                label="📋 Copy this result to share (plain text)",
+                lines=6,
+                max_lines=14,
+                interactive=False,
+                buttons=["copy"],
             )
 
     with gr.Accordion("ℹ️ How IBM Granite Works & Future Scale Roadmap", open=False):
@@ -1070,29 +1188,18 @@ def build() -> None:
         )
 
     # ── Event wiring ──
-    preset_fake_sh.click(
-        fn=lambda: _PRESETS["fake_second_harvest"],
-        inputs=[],
-        outputs=[text_input, url_input],
+    example_cat_dd.change(
+        fn=lambda cat: gr.update(choices=list(_EXAMPLE_CATEGORIES.get(cat, {})), value=None),
+        inputs=[example_cat_dd],
+        outputs=[example_dd],
     )
-    preset_fake_fema.click(
-        fn=lambda: _PRESETS["fake_fema"],
-        inputs=[],
-        outputs=[text_input, url_input],
-    )
-    preset_legit_sh.click(
-        fn=lambda: _PRESETS["legit_second_harvest"],
-        inputs=[],
-        outputs=[text_input, url_input],
-    )
-    preset_church.click(
-        fn=lambda: _PRESETS["grassroots_church"],
-        inputs=[],
-        outputs=[text_input, url_input],
-    )
-    preset_storm_roofer.click(
-        fn=lambda: _PRESETS["storm_contractor"],
-        inputs=[],
+    example_dd.change(
+        fn=lambda cat, name: (
+            _EXAMPLE_CATEGORIES.get(cat, {}).get(name, ("", ""))
+            if cat and name and name in _EXAMPLE_CATEGORIES.get(cat, {})
+            else (gr.update(), gr.update())
+        ),
+        inputs=[example_cat_dd, example_dd],
         outputs=[text_input, url_input],
     )
 
@@ -1138,15 +1245,17 @@ def build() -> None:
             fresh_only_cb,
             live_lookup_cb,
             expand_map_cb,
+            contacts_radio,
         ],
         outputs=[result_html, triage_strip_html, map_html, nearby_sites_html, weather_html],
-    )
+    ).then(fn=verdict_to_text, inputs=[result_html], outputs=[copy_box])
 
 def render_scam_types_html(scam_types: list[dict]) -> str:
     """Render the 'Scam types found' chips for the verdict card."""
     if not scam_types:
         return '<div style="font-size:0.82rem;color:#a8a8a8;">No known scam pattern found. Still check the sender before acting.</div>'
     else:
+        from core.scam_types import next_steps, REPORT_LINKS
         import html
         chips = ''.join(
             f'<span class="rg-scamtype" title="{html.escape(t["reason"])}">'
@@ -1155,4 +1264,36 @@ def render_scam_types_html(scam_types: list[dict]) -> str:
             '</span>'
             for t in scam_types
         )
-        return f'<div style="display:flex;flex-wrap:wrap;gap:8px;">{chips}</div>'
+        steps = next_steps(scam_types)
+        items = ''.join(f'<li>{html.escape(s)}</li>' for s in steps)
+        links = ' · '.join(f'<a href="{html.escape(u)}" target="_blank" rel="noopener">{html.escape(l)}</a>' for l, u in REPORT_LINKS)
+        checklist = ('<div class="rg-nextsteps"><div class="rg-adv-tag">What to do next</div>'
+                     f'<ul>{items}</ul><div class="rg-nextsteps-report">{links}</div></div>')
+        return f'<div style="display:flex;flex-wrap:wrap;gap:8px;">{chips}{checklist}</div>'
+
+def _on_advice(hazard_key: str, question: str) -> str:
+    """Handle the "What do I do now?" panel: fixed official steps, plus a Granite answer if a question was asked."""
+    from core.advisory import ask, render_advisory_html
+    question = (question or "").strip()
+    if not question:
+        return render_advisory_html(hazard_key)
+    result = ask(hazard_key, question)
+    return render_advisory_html(hazard_key, result.get("ai_answer"), result.get("error"))
+
+def verdict_to_text(verdict_html: str) -> str:
+    """Turn the rendered verdict card into plain text a person can copy and share."""
+    import html as _html, re as _re
+    if not (verdict_html or "").strip() or "Enter a message or URL" in verdict_html: return ""
+    t = _re.sub(r'<style.*?</style>|<script.*?</script>', '', verdict_html, flags=_re.DOTALL | _re.IGNORECASE)
+    t = _re.sub(r"<li[^>]*>", "\n- ", t, flags=_re.IGNORECASE)
+    t = _re.sub(r"</(div|li|p|h[1-6]|tr|span|b)>|<br\s*/?>", "\n", t, flags=_re.IGNORECASE)
+    t = _re.sub(r"<[^>]+>", "", t)
+    t = _html.unescape(t)
+    lines = [line.strip() for line in t.splitlines() if line.strip()]
+    lines = [lines[i] for i in range(len(lines)) if i == 0 or lines[i] != lines[i-1]]
+    _drop = ("Ref:", "0 (Scam)", "100 (Verified)", "Threat Intelligence Verdict & Policy Check Matrix")
+    lines = [line for line in lines if line and not line.isdigit() and not line.startswith(_drop)]
+    body = "\n".join(lines)
+    if len(body) > 1500:
+        body = body[:1500].rstrip() + " ..."
+    return "ReliefGuard check (prototype, verify independently)\n\n" + body + "\n\nIf life is in danger, call 911. Report scams: https://reportfraud.ftc.gov/"

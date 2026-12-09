@@ -1,0 +1,75 @@
+{
+  "notice": "SIMULATED DEMO DATA. These reports are invented for the prototype; the phone numbers use the fictional 555 range and the sites are made up. A real deployment would load verified reports from official sources and crowdsourced flags reviewed by moderators.",
+  "entries": [
+    {
+      "id": "SIM-001",
+      "kind": "domain",
+      "value": "redcross-relief.net",
+      "category": "impersonation",
+      "summary": "Fake Red Cross donation page after a hurricane (simulated report)"
+    },
+    {
+      "id": "SIM-002",
+      "kind": "domain",
+      "value": "fema-grants.info",
+      "category": "bank_id",
+      "summary": "Fake FEMA grant form asking for bank login (simulated report)"
+    },
+    {
+      "id": "SIM-003",
+      "kind": "domain",
+      "value": "valenciafloodhelp.net",
+      "category": "fake_charity",
+      "summary": "New look-alike flood charity collecting deposits (simulated report)"
+    },
+    {
+      "id": "SIM-004",
+      "kind": "domain",
+      "value": "helpfund.xyz",
+      "category": "fake_charity",
+      "summary": "Short-lived donation site shared in group chats (simulated report)"
+    },
+    {
+      "id": "SIM-005",
+      "kind": "domain",
+      "value": "shelter-checkin.top",
+      "category": "shelter_redirect",
+      "summary": "Fake shelter sign-up page charging a 'registration fee' (simulated report)"
+    },
+    {
+      "id": "SIM-006",
+      "kind": "phone",
+      "value": "4055550142",
+      "category": "callback",
+      "summary": "Caller posing as FEMA asking for a 'processing fee' (simulated report)"
+    },
+    {
+      "id": "SIM-007",
+      "kind": "phone",
+      "value": "2395550177",
+      "category": "contractor",
+      "summary": "Storm 'contractor' demanding a cash deposit (simulated report)"
+    },
+    {
+      "id": "SIM-008",
+      "kind": "phone",
+      "value": "7135550123",
+      "category": "payment",
+      "summary": "Text asking flood victims to pay by gift card (simulated report)"
+    },
+    {
+      "id": "SIM-009",
+      "kind": "handle",
+      "value": "floodrelief2024",
+      "category": "payment",
+      "summary": "Zelle/Cash App handle collecting fake relief donations (simulated report)"
+    },
+    {
+      "id": "SIM-010",
+      "kind": "handle",
+      "value": "relieffund",
+      "category": "payment",
+      "summary": "Cash App tag used in a fake Red Crescent appeal (simulated report)"
+    }
+  ]
+}

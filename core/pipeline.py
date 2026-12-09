@@ -67,6 +67,14 @@ def run(raw: RawInput) -> TrustResult:
             checks=bundle.get("checks"),
             live_lookup_note=bundle.get("live_lookup_note"),
         )
+        # Deterministic callback-number caution (raw text, before any PII stripping)
+        from core.callback_check import apply_callback_caution
+        result = apply_callback_caution(dict(result), raw.get("text") or "")  # type: ignore[assignment]
+        from core.link_check import apply_link_caution
+        result = apply_link_caution(result, raw.get("text") or "", raw.get("url"))  # type: ignore[assignment]
+        from core.scam_archive import apply_archive_match
+        result = apply_archive_match(result, raw.get("text") or "", raw.get("url"))  # type: ignore[assignment]
+        result = gate3.refresh_recommendation(result)  # type: ignore[assignment]
         return result
 
     except Exception:  # noqa: BLE001

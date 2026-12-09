@@ -345,6 +345,12 @@ def compute_red_flags(
         if verified_domain and not _domain_matches(hostname, verified_domain):
             flags.append(f"(code) {org_name} name used with unverified domain ({hostname})")
 
+    # 7. Lookalike, raw-IP or punycode link (core/link_check.py)
+    from core.link_check import link_red_flags
+    for extra in link_red_flags(hostname):
+        if extra not in flags:
+            flags.append(extra)
+
     return flags
 
 

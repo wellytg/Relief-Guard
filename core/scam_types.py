@@ -104,11 +104,14 @@ def classify(
         matches["contractor"] = "Asks for an upfront fee for repairs or cleanup"
     if _SHELTER_RE.search(t) and _REDIRECT_RE.search(t):
         matches["shelter_redirect"] = "Tells people a shelter or aid site has closed or moved"
-    if has_url or _LINK_RE.search(re.sub(r"\S+@\S+", " ", t)) or any(
-        phrase in sig for phrase in ("shortened", "new domain", "unverified domain", "malformed")
+    if (
+        any(phrase in sig for phrase in ("shortened", "new domain", "unverified domain", "malformed", "lookalike", "raw ip", "punycode", "uncommon domain ending"))
+        or (has_url or _LINK_RE.search(re.sub(r"\S+@\S+", " ", t)))
+        and score is not None
+        and score <= 60
     ):
         matches["link"] = "Contains a link; open links only from official sites"
-    if _PHONE_RE.search(t):
+    if _PHONE_RE.search(t) and ("not on a verified list" in sig or "premium-rate" in sig):
         matches["callback"] = "Asks you to call or text a number from the message"
     if _URGENCY_RE.search(t) or "urgency" in sig:
         matches["urgency"] = "Uses pressure or a deadline"
@@ -123,3 +126,29 @@ def classify(
         for key in CATEGORIES
         if key in matches
     ]
+
+NEXT_STEPS: dict[str, str] = {
+    "payment": "Do not send money by Zelle, Cash App, gift card, crypto or wire to someone you do not know. If you already paid, call your bank or payment app now.",
+    "bank_id": "Never share bank, Social Security or login details from a text or link. If you already did, contact your bank and go to IdentityTheft.gov.",
+    "impersonation": "Contact the organisation through its official website, not through the message.",
+    "fake_charity": "Give only through the charity's own official website, typed in yourself.",
+    "contractor": "Do not pay a large deposit up front. Get a written contract and check the contractor's licence with your state.",
+    "shelter_redirect": "Confirm shelter locations on the verified aid map or with local officials before you travel.",
+    "link": "Do not open the link. Type the official website address yourself.",
+    "callback": "Do not call the number in the message. Look up the official number yourself.",
+    "urgency": "Slow down. Real aid programmes do not make you act within minutes.",
+}
+
+REPORT_LINKS: list[tuple[str, str]] = [
+    ("Report it to the FTC", "https://reportfraud.ftc.gov/"),
+    ("Report disaster fraud (US Dept. of Justice)", "https://www.justice.gov/disaster-fraud"),
+]
+
+def next_steps(scam_types: list[dict]) -> list[str]:
+    """Return the next-step advice for each found scam type, in order, without duplicates."""
+    output = []
+    for item in scam_types:
+        key = item.get("key")
+        if key in NEXT_STEPS and NEXT_STEPS[key] not in output:
+            output.append(NEXT_STEPS[key])
+    return output
