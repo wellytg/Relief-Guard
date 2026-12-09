@@ -168,9 +168,9 @@ def rank_sites_by_proximity(
     fresh_only: bool = False,
 ) -> list[dict]:
     """
-    Filter and rank sites by distance_km ascending from (lat, lon).
+    Filter and rank sites by distance ascending from (lat, lon).
 
-    Annotates returned site copies with `distance_km` and `freshness`.
+    Annotates returned site copies with `distance_mi`, `distance_km`, and `freshness`.
     """
     normalized_type = (site_type or "all").strip().lower()
     ranked: list[tuple[float, dict]] = []
@@ -188,10 +188,12 @@ def rank_sites_by_proximity(
             continue
 
         dist_km = _haversine_km(float(lat), float(lon), float(site["lat"]), float(site["lon"]))
+        dist_mi = dist_km * 0.621371
         annotated = dict(site)
         annotated["freshness"] = site_freshness
         annotated["distance_km"] = round(dist_km, 2)
-        ranked.append((dist_km, annotated))
+        annotated["distance_mi"] = round(dist_mi, 2)
+        ranked.append((dist_mi, annotated))
 
     ranked.sort(key=lambda item: item[0])
     return [item[1] for item in ranked]

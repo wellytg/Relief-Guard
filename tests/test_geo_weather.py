@@ -42,10 +42,11 @@ class TestProximityRanking:
 
         assert len(ranked) == len(sites)
         assert ranked[0]["id"] == "shelter_a"
+        assert ranked[0]["distance_mi"] == 0.0
         assert ranked[0]["distance_km"] == 0.0
-        assert all("distance_km" in s and "freshness" in s for s in ranked)
+        assert all("distance_mi" in s and "distance_km" in s and "freshness" in s for s in ranked)
 
-        distances = [s["distance_km"] for s in ranked]
+        distances = [s["distance_mi"] for s in ranked]
         assert distances == sorted(distances)
 
     def test_site_type_filtering(self):
@@ -116,6 +117,10 @@ class TestWeatherFeed:
         fake_resp.json.return_value = {
             "features": [
                 {
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[[-81.9, 26.6], [-81.8, 26.6], [-81.8, 26.7], [-81.9, 26.7], [-81.9, 26.6]]],
+                    },
                     "properties": {
                         "event": "Flood Watch",
                         "severity": "Moderate",
@@ -123,7 +128,7 @@ class TestWeatherFeed:
                         "headline": "Flood Watch in effect through evening",
                         "areaDesc": "Lee County",
                         "expires": "2026-10-01T23:00:00Z",
-                    }
+                    },
                 }
             ]
         }
@@ -133,6 +138,7 @@ class TestWeatherFeed:
         assert result["status"] == "live"
         assert result["note"] is None
         assert len(result["alerts"]) == 1
+        assert len(result["alert_geometries"]) == 1
         assert result["alerts"][0]["event"] == "Flood Watch"
         assert "Flood Watch" in result["summary_html"]
         assert len(result["links"]) == 4
@@ -201,3 +207,50 @@ class TestMapBuilder:
 
         legacy_html = build_map([{"lat": 26.625, "lon": -81.870, "label": "Legacy", "trust_score": 80}])
         assert "Legacy" in legacy_html
+
+    def test_miles_directions_and_alert_zones_on_map(self):
+        sites = rank_sites_by_proximity(26.625, -81.870, load_sites())
+        alert_geoms = [
+            {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[-81.9, 26.6], [-81.8, 26.6], [-81.8, 26.7], [-81.9, 26.7], [-81.9, 26.6]]],
+                },
+                "properties": {"event": "Flood Warning", "severity": "Severe"},
+            }
+        ]
+        html_out = build_aid_and_risk_map(
+            sites=sites,
+            alert_geometries=alert_geoms,
+            user_pin={"lat": 26.625, "lon": -81.870, "label": "Searched: ZIP 33901"},
+        )
+        decoded = html.unescape(html_out).replace("\\u0026", "&")
+        assert "Active NWS Alert Zones" in decoded
+        assert "Searched: ZIP 33901" in decoded
+        assert " mi" in decoded
+        assert "https://www.google.com/maps/dir/?api=1&destination=" in decoded
+
+
+class TestZipFirstTriage:
+    def test_auto_match_zone_and_out_of_area_safety_net(self):
+        from ui.resident_view import _auto_match_zone, _on_zip_search
+
+        assert _auto_match_zone("33901", "harris_tx") == "lee_fl"
+        assert _auto_match_zone("77002", "lee_fl") == "harris_tx"
+        assert _auto_match_zone("28801", "lee_fl") == "buncombe_nc"
+        assert _auto_match_zone("10001", "lee_fl") == "none"
+
+        with patch("ui.weather_feed.requests.get", side_effect=requests.exceptions.ConnectionError("offline")):
+            zone_local, triage_local, _, nearby_local, _ = _on_zip_search("33901", "lee_fl", "All", False)
+            zone_remote, triage_remote, _, _, _ = _on_zip_search("77002", "lee_fl", "All", False)
+
+        assert zone_local == "lee_fl"
+        assert "Nearest Open Shelter" in triage_local
+        assert "https://www.google.com/maps/dir/?api=1&destination=" in triage_local
+        assert " mi" in nearby_local
+
+        assert zone_remote == "harris_tx"
+        assert "Out-of-Area Safety Net" in triage_remote
+        assert "211.org" in triage_remote
+        assert "fema.gov" in triage_remote

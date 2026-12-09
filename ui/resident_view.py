@@ -24,7 +24,10 @@ _ZONE_DEFAULTS: dict[str, tuple[str, float, float, str]] = {
     "harris_tx": ("77002", 29.7604, -95.3698, "Harris County, TX"),
     "buncombe_nc": ("28801", 35.5951, -82.5515, "Buncombe County, NC"),
     "all": ("33901", 26.6250, -81.8700, "Lee County, FL (All Flood Zones)"),
+    "none": ("33901", 26.6250, -81.8700, "Local Area Only"),
 }
+
+_LOCAL_RANGE_MILES = 30.0
 
 _PRESETS: dict[str, tuple[str, str]] = {
     "fake_second_harvest": (
@@ -92,8 +95,8 @@ except Exception:
 # ---------------------------------------------------------------------------
 
 def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Return approximate distance in km between two lat/lon points."""
-    radius_km = 6371.0
+    """Return approximate distance in miles between two lat/lon points."""
+    radius_mi = 3958.8
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     dphi = math.radians(lat2 - lat1)
     dlambda = math.radians(lon2 - lon1)
@@ -101,7 +104,7 @@ def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
         math.sin(dphi / 2) ** 2
         + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
     )
-    return radius_km * 2 * math.asin(math.sqrt(a))
+    return radius_mi * 2 * math.asin(math.sqrt(a))
 
 
 def _find_nearest_site(lat: float, lon: float, need_type: str, sites: list) -> dict | None:
@@ -117,9 +120,29 @@ def _find_nearest_site(lat: float, lon: float, need_type: str, sites: list) -> d
         candidates,
         key=lambda s: _haversine(lat, lon, s["lat"], s["lon"]),
     )
+    dist_mi = _haversine(lat, lon, nearest["lat"], nearest["lon"])
     copy_site = dict(nearest)
-    copy_site["distance_km"] = round(_haversine(lat, lon, nearest["lat"], nearest["lon"]), 2)
+    copy_site["distance_mi"] = round(dist_mi, 2)
+    copy_site["distance_km"] = round(dist_mi / 0.621371, 2)
     return copy_site
+
+
+def _auto_match_zone(zip_code: str, current_zone: str) -> str:
+    """Auto-match regional flood overlay by US ZIP prefix when user enters a ZIP."""
+    z = (zip_code or "").strip()[:5]
+    if not z.isdigit() or len(z) < 5:
+        return current_zone
+    if z.startswith(("339", "341")):
+        return "lee_fl"
+    if z.startswith(("770", "772", "773", "774", "775")):
+        return "harris_tx"
+    if z.startswith(("287", "288")):
+        return "buncombe_nc"
+    return "none"
+
+
+def _maps_directions_url(lat: float, lon: float) -> str:
+    return f"https://www.google.com/maps/dir/?api=1&destination={lat},{lon}"
 
 
 def _guess_need_type(text: str) -> str:
@@ -151,7 +174,7 @@ def _resolve_location(zip_code: str, flood_zone_key: str) -> tuple[float, float,
 
 
 def _load_zone_features(flood_zone_key: str) -> list[dict]:
-    if not _MAP_AVAILABLE:
+    if not _MAP_AVAILABLE or flood_zone_key == "none":
         return []
     key = None if flood_zone_key == "all" else flood_zone_key
     try:
@@ -295,15 +318,137 @@ def render_signal_chips_html(signals: list[str], score: int) -> str:
     return f'<div class="rg-chips-wrap">{"".join(chips)}</div>'
 
 
+def _format_site_distance_mi(site: dict) -> str:
+    dist_mi = site.get("distance_mi")
+    if dist_mi is None and site.get("distance_km") is not None:
+        dist_mi = float(site["distance_km"]) * 0.621371
+    return f"{float(dist_mi):.2f} mi" if isinstance(dist_mi, (int, float)) else "—"
+
+
+def _render_zip_triage_strip(
+    zip_code: str,
+    loc_label: str,
+    lat: float,
+    lon: float,
+    ranked_sites: list[dict],
+    weather_advisory: dict,
+) -> str:
+    """Render Step 2 top-level ZIP Status Strip: Active NWS Alerts + Nearest Help / >30 mi Safety Net."""
+    safe_loc = html.escape(loc_label)
+    safe_zip = html.escape((zip_code or "").strip()[:5] or "Area")
+
+    # 1. Active NWS Alert Banner
+    alerts = weather_advisory.get("alerts") or []
+    w_status = weather_advisory.get("status", "fallback")
+    if w_status == "live" and alerts:
+        top_alert = alerts[0]
+        evt = html.escape(str(top_alert.get("event") or "Weather Alert"))
+        sev = html.escape(str(top_alert.get("severity") or ""))
+        headline = html.escape(str(top_alert.get("headline") or evt))
+        extra = f" (+{len(alerts) - 1} more)" if len(alerts) > 1 else ""
+        alert_banner = (
+            '<div class="rg-banner rg-banner-red" style="margin-bottom:10px">'
+            f'🚨 <b>ACTIVE NWS ALERT ({safe_loc}):</b> {evt} [{sev}]{extra} — {headline}'
+            "</div>"
+        )
+    elif w_status == "live":
+        alert_banner = (
+            '<div class="rg-banner rg-banner-green" style="margin-bottom:10px">'
+            f"✅ <b>Weather Status ({safe_loc}):</b> No active NWS warnings or watches right now."
+            "</div>"
+        )
+    else:
+        forecast_url = f"https://forecast.weather.gov/MapClick.php?lat={lat:.4f}&lon={lon:.4f}"
+        alert_banner = (
+            '<div class="rg-banner rg-banner-warn" style="margin-bottom:10px">'
+            f"⚠️ <b>Live NWS alerts unavailable offline for {safe_loc}</b> — "
+            f'<a href="{forecast_url}" target="_blank" rel="noopener noreferrer" style="color:#f1c21b;text-decoration:underline;">'
+            "Check official NWS forecast directly</a>"
+            "</div>"
+        )
+
+    # 2. Nearest Open Shelter & Nearest Food Distribution OR >30-mi Out-of-Area Safety Net
+    local_sites = [
+        s for s in ranked_sites
+        if isinstance(s.get("distance_mi"), (int, float)) and float(s["distance_mi"]) <= _LOCAL_RANGE_MILES
+    ]
+    if not local_sites:
+        nearest_dist = (
+            f"{float(ranked_sites[0]['distance_mi']):.0f} mi away"
+            if ranked_sites and isinstance(ranked_sites[0].get("distance_mi"), (int, float))
+            else "outside local coverage"
+        )
+        help_cards = (
+            '<div class="rg-banner rg-banner-warn" style="margin-bottom:0">'
+            f'<b>📍 Out-of-Area Safety Net (ZIP {safe_zip}):</b> No local prototype aid sites within '
+            f"{_LOCAL_RANGE_MILES:.0f} mi (nearest demo site is {html.escape(nearest_dist)}). "
+            "Use live national emergency directories:<br>"
+            '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;">'
+            '<a href="https://www.211.org/" target="_blank" rel="noopener noreferrer" '
+            'style="color:#78a9ff;font-weight:700;text-decoration:underline;">📞 Call/Text 211 (211.org)</a>'
+            '<a href="https://www.fema.gov/disaster" target="_blank" rel="noopener noreferrer" '
+            'style="color:#78a9ff;font-weight:700;text-decoration:underline;">🏛️ FEMA Disaster Shelters</a>'
+            '<a href="https://www.redcross.org/get-help/disaster-relief-and-recovery-services/find-an-open-shelter.html" '
+            'target="_blank" rel="noopener noreferrer" '
+            'style="color:#78a9ff;font-weight:700;text-decoration:underline;">➕ Red Cross Shelter Finder</a>'
+            "</div></div>"
+        )
+    else:
+        open_non_stale = [
+            s for s in local_sites
+            if str(s.get("status", "open")).lower() == "open" and s.get("freshness") != "stale"
+        ]
+        pool = open_non_stale or local_sites
+        nearest_shelter = next((s for s in pool if s.get("type") == "shelter"), None)
+        nearest_food = next((s for s in pool if s.get("type") == "food"), None)
+
+        quick_cards: list[str] = []
+        for title_prefix, site in (("🏠 Nearest Open Shelter", nearest_shelter), ("🍲 Nearest Food Center", nearest_food)):
+            if not site:
+                continue
+            s_name = html.escape(str(site.get("name", "Site")))
+            dist_txt = _format_site_distance_mi(site)
+            phone = str(site.get("phone") or "").strip()
+            phone_safe = html.escape(phone or "—")
+            tel_href = re.sub(r"[^0-9+]", "", phone)
+            phone_link = (
+                f'<a href="tel:{tel_href}" style="color:#78a9ff;text-decoration:underline;">📞 {phone_safe}</a>'
+                if tel_href
+                else f"📞 {phone_safe}"
+            )
+            dir_url = _maps_directions_url(float(site["lat"]), float(site["lon"]))
+            mins = html.escape(str(site.get("checkin_minutes_ago", "?")))
+            quick_cards.append(
+                '<div style="flex:1 1 280px;background:#1c1c1c;border:1px solid #3d3d3d;border-radius:4px;padding:10px 12px;">'
+                f'<div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.04em;color:#8d8d8d;">{title_prefix}</div>'
+                f'<div style="font-weight:700;font-size:0.95rem;color:#F4F4F4;margin:2px 0;">{s_name}</div>'
+                f'<div style="font-size:0.8rem;color:#c6c6c6;">'
+                f'<span class="rg-mono" style="color:#42be65;font-weight:700;">{dist_txt}</span> · Checked in {mins}m ago'
+                f"</div>"
+                f'<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:0.8rem;">'
+                f'<a href="{dir_url}" target="_blank" rel="noopener noreferrer" style="color:#78a9ff;font-weight:600;text-decoration:underline;">🧭 Directions (Google Maps)</a>'
+                f"<span>{phone_link}</span>"
+                "</div></div>"
+            )
+
+        help_cards = (
+            '<div style="display:flex;gap:10px;flex-wrap:wrap;">' + "".join(quick_cards) + "</div>"
+            if quick_cards
+            else ""
+        )
+
+    return f'<div class="rg-card" style="padding:12px 14px;">{alert_banner}{help_cards}</div>'
+
+
 def _render_nearby_sites_html(sites: list[dict], location_label: str) -> str:
-    """Render Nearby Verified Aid cards sorted by proximity."""
+    """Render Nearby Verified Aid cards sorted by proximity in miles."""
     safe_loc = html.escape(location_label)
     if not sites:
         return (
             '<div class="rg-card">'
             f'<div class="rg-section-title">Nearby Verified Aid ({safe_loc})</div>'
             '<div class="rg-banner rg-banner-warn" style="margin-bottom:0">'
-            "No verified aid sites match the current Site Type / Freshness filters. "
+            "No verified aid sites match the current Need / Freshness filters. "
             "Try unchecking <b>Fresh only (&lt;2h)</b> or selecting <b>All</b>."
             "</div></div>"
         )
@@ -314,11 +459,18 @@ def _render_nearby_sites_html(sites: list[dict], location_label: str) -> str:
         site_type = html.escape(str(site.get("type", "?")).upper())
         status = html.escape(str(site.get("status", "open")).upper())
         address = html.escape(str(site.get("address") or "Address unavailable"))
-        phone = html.escape(str(site.get("phone") or "—"))
+        phone = str(site.get("phone") or "").strip()
+        phone_safe = html.escape(phone or "—")
+        tel_href = re.sub(r"[^0-9+]", "", phone)
+        phone_html = (
+            f'<a href="tel:{tel_href}" style="color:#78a9ff;text-decoration:underline;">{phone_safe}</a>'
+            if tel_href
+            else phone_safe
+        )
         capacity = html.escape(str(site.get("capacity", "?")))
         minutes = html.escape(str(site.get("checkin_minutes_ago", "?")))
-        dist = site.get("distance_km")
-        dist_str = f"{dist:.2f} km" if isinstance(dist, (int, float)) else "—"
+        dist_str = _format_site_distance_mi(site)
+        dir_url = _maps_directions_url(float(site["lat"]), float(site["lon"]))
 
         fresh = site.get("freshness") or freshness(site)
         if fresh == "fresh":
@@ -342,7 +494,8 @@ def _render_nearby_sites_html(sites: list[dict], location_label: str) -> str:
             "</div>"
             f'<div class="rg-site-meta">'
             f"📍 {address}<br>"
-            f"📞 {phone} · Capacity: {capacity}"
+            f"📞 {phone_html} · Capacity: {capacity} · "
+            f'<a href="{dir_url}" target="_blank" rel="noopener noreferrer" style="color:#78a9ff;font-weight:600;text-decoration:underline;">Directions ↗</a>'
             "</div>"
             "</div>"
         )
@@ -393,8 +546,9 @@ def _render_result(result: dict, nearest_site: dict | None = None) -> str:
     nearby_html = ""
     if nearest_site and status in ("SCAM", "SUSPICIOUS"):
         minutes = html.escape(str(nearest_site.get("checkin_minutes_ago", "?")))
-        dist = nearest_site.get("distance_km")
-        dist_txt = f"{dist:.2f} km away, " if isinstance(dist, (int, float)) else ""
+        dist_mi = nearest_site.get("distance_mi")
+        dist_txt = f"{float(dist_mi):.2f} mi away, " if isinstance(dist_mi, (int, float)) else ""
+        dir_url = _maps_directions_url(float(nearest_site["lat"]), float(nearest_site["lon"]))
         nearby_html = (
             '<div class="rg-banner rg-banner-green">'
             f"✅ <b>Verified help nearby:</b> {html.escape(str(nearest_site['name']))} "
@@ -402,7 +556,9 @@ def _render_result(result: dict, nearest_site: dict | None = None) -> str:
             f"checked in {minutes} min ago)<br>"
             f"<span style='font-size:0.78rem;color:#c6f6d5'>"
             f"📍 {html.escape(str(nearest_site.get('address') or '—'))} · "
-            f"📞 {html.escape(str(nearest_site.get('phone') or '—'))}"
+            f"📞 {html.escape(str(nearest_site.get('phone') or '—'))} · "
+            f'<a href="{dir_url}" target="_blank" rel="noopener noreferrer" '
+            f'style="color:#a7f0ba;font-weight:700;text-decoration:underline;">Directions (Google Maps) ↗</a>'
             "</span></div>"
         )
 
@@ -494,12 +650,17 @@ def _build_map_and_panels(
     fresh_only: bool,
     claim_pin: Optional[dict] = None,
     nearest_site: Optional[dict] = None,
-) -> tuple[str, str, str]:
-    """Return (map_html, nearby_sites_html, weather_html) for current filters."""
+) -> tuple[str, str, str, str]:
+    """Return (triage_strip_html, map_html, nearby_sites_html, weather_html) for current filters."""
     lat, lon, loc_label = _resolve_location(zip_code, flood_zone_key)
 
     if not _MAP_AVAILABLE:
-        return "", '<div class="rg-card">Map modules unavailable.</div>', ""
+        return "", "", '<div class="rg-card">Map modules unavailable.</div>', ""
+
+    try:
+        weather_advisory = get_weather_advisory(lat=lat, lon=lon, county_label=loc_label)
+    except Exception:
+        weather_advisory = {"status": "fallback", "alerts": [], "alert_geometries": [], "links": [], "summary_html": ""}
 
     try:
         all_sites = get_live_sites()
@@ -510,13 +671,17 @@ def _build_map_and_panels(
             site_type=site_type,
             fresh_only=bool(fresh_only),
         )
+        # Rank all sites (unfiltered) for the top shelter/food triage strip & >30 mi check
+        all_ranked = rank_sites_by_proximity(lat=lat, lon=lon, sites=all_sites, site_type="all", fresh_only=False)
         flood_zones = _load_zone_features(flood_zone_key)
         clusters = load_report_clusters(include_live=True)
+        alert_geometries = weather_advisory.get("alert_geometries") or []
         center = (
             [float(claim_pin["lat"]), float(claim_pin["lon"])]
             if claim_pin and claim_pin.get("lat") is not None and claim_pin.get("lon") is not None
             else [lat, lon]
         )
+        user_pin = {"lat": lat, "lon": lon, "label": f"Searched: {loc_label}"}
         map_html = build_aid_and_risk_map(
             sites=ranked_sites,
             flood_zones=flood_zones,
@@ -525,26 +690,44 @@ def _build_map_and_panels(
             nearest_site=nearest_site,
             center=center,
             zoom=12,
+            alert_geometries=alert_geometries,
+            user_pin=user_pin,
         )
     except Exception:
         ranked_sites = []
+        all_ranked = []
         map_html = ""
 
+    triage_html = _render_zip_triage_strip(zip_code, loc_label, lat, lon, all_ranked, weather_advisory)
     nearby_html = _render_nearby_sites_html(ranked_sites, loc_label)
-    weather_html = _render_weather_html(lat, lon, loc_label)
-    return map_html, nearby_html, weather_html
+    weather_html = str(weather_advisory.get("summary_html") or "")
+    return triage_html, map_html, nearby_html, weather_html
 
 
 # ---------------------------------------------------------------------------
 # Event handlers
 # ---------------------------------------------------------------------------
 
+def _on_zip_search(
+    zip_code: str,
+    flood_zone_key: str,
+    site_type: str,
+    fresh_only: bool,
+) -> tuple[str, str, str, str, str]:
+    """Auto-match flood zone for ZIP, refresh triage strip, map, proximity list, and weather."""
+    matched_zone = _auto_match_zone(zip_code, flood_zone_key)
+    triage_html, map_html, nearby_html, weather_html = _build_map_and_panels(
+        zip_code, matched_zone, site_type, fresh_only
+    )
+    return matched_zone, triage_html, map_html, nearby_html, weather_html
+
+
 def _on_refresh_map(
     zip_code: str,
     flood_zone_key: str,
     site_type: str,
     fresh_only: bool,
-) -> tuple[str, str, str]:
+) -> tuple[str, str, str, str]:
     return _build_map_and_panels(zip_code, flood_zone_key, site_type, fresh_only)
 
 
@@ -552,12 +735,12 @@ def _on_zone_change(
     flood_zone_key: str,
     site_type: str,
     fresh_only: bool,
-) -> tuple[str, str, str, str]:
+) -> tuple[str, str, str, str, str]:
     default_zip = _ZONE_DEFAULTS.get(flood_zone_key, _ZONE_DEFAULTS["lee_fl"])[0]
-    map_html, nearby_html, weather_html = _build_map_and_panels(
+    triage_html, map_html, nearby_html, weather_html = _build_map_and_panels(
         default_zip, flood_zone_key, site_type, fresh_only
     )
-    return default_zip, map_html, nearby_html, weather_html
+    return default_zip, triage_html, map_html, nearby_html, weather_html
 
 
 def _on_submit(
@@ -568,7 +751,7 @@ def _on_submit(
     site_type: str,
     fresh_only: bool,
     live_lookup: bool,
-) -> tuple[str, str, str, str]:
+) -> tuple[str, str, str, str, str]:
     user_lat, user_lon, _ = _resolve_location(zip_code, flood_zone_key)
 
     if not (text or "").strip():
@@ -578,10 +761,10 @@ def _on_submit(
             "<b>🔍 Scan &amp; Verify</b>."
             "</div>"
         )
-        map_html, nearby_html, weather_html = _build_map_and_panels(
+        triage_html, map_html, nearby_html, weather_html = _build_map_and_panels(
             zip_code, flood_zone_key, site_type, fresh_only
         )
-        return empty_html, map_html, nearby_html, weather_html
+        return empty_html, triage_html, map_html, nearby_html, weather_html
 
     result = _real_run(
         text=text,
@@ -642,7 +825,7 @@ def _on_submit(
         "label": f"{status} ({item_id})",
         "trust_score": score,
     }
-    map_html, nearby_html, weather_html = _build_map_and_panels(
+    triage_html, map_html, nearby_html, weather_html = _build_map_and_panels(
         zip_code=zip_code,
         flood_zone_key=flood_zone_key,
         site_type=site_type,
@@ -650,7 +833,7 @@ def _on_submit(
         claim_pin=claim_pin,
         nearest_site=nearest_site,
     )
-    return verdict_html, map_html, nearby_html, weather_html
+    return verdict_html, triage_html, map_html, nearby_html, weather_html
 
 
 # ---------------------------------------------------------------------------
@@ -659,19 +842,34 @@ def _on_submit(
 
 def build() -> None:
     """Render the Map-First Aid & Scam Scanner tab."""
-    init_map_html, init_nearby_html, init_weather_html = _build_map_and_panels(
+    init_triage_html, init_map_html, init_nearby_html, init_weather_html = _build_map_and_panels(
         zip_code="33901",
         flood_zone_key="lee_fl",
         site_type="All",
         fresh_only=False,
     )
 
-    # ── Top Filter / Location Bar ──
+    # ── Step 1: Immediate Help First by ZIP ──
+    gr.Markdown(
+        "### 🆘 Find Verified Food, Shelter & Active Alerts Near You\n"
+        "Enter your US ZIP code first to see active NWS warnings, nearest open aid sites (with Google Maps directions), and local flood layers."
+    )
     with gr.Row():
         zip_input = gr.Textbox(
-            label="US ZIP Code",
+            label="Your US ZIP Code",
             value="33901",
             placeholder="e.g. 33901, 77002, 28801",
+            scale=2,
+        )
+        site_type_dd = gr.Dropdown(
+            label="Need",
+            choices=["All", "Shelter", "Food"],
+            value="All",
+            scale=2,
+        )
+        fresh_only_cb = gr.Checkbox(
+            label="Fresh check-in only (<2h)",
+            value=False,
             scale=2,
         )
         flood_zone_dd = gr.Dropdown(
@@ -681,33 +879,21 @@ def build() -> None:
                 ("Harris County, TX (Harvey)", "harris_tx"),
                 ("Buncombe County, NC (Helene)", "buncombe_nc"),
                 ("All Flood Zones", "all"),
+                ("None (Outside Demo Zones)", "none"),
             ],
             value="lee_fl",
             scale=3,
         )
-        site_type_dd = gr.Dropdown(
-            label="Site Type",
-            choices=["All", "Shelter", "Food"],
-            value="All",
-            scale=2,
-        )
-        fresh_only_cb = gr.Checkbox(
-            label="Fresh only (<2h)",
-            value=False,
-            scale=2,
-        )
-        live_lookup_cb = gr.Checkbox(
-            label="Live WHOIS / Redirect Check",
-            value=True,
-            scale=2,
-        )
         update_map_btn = gr.Button(
-            "🔄 Update Map & Weather",
-            variant="secondary",
+            "📍 Find Help & Alerts",
+            variant="primary",
             scale=2,
         )
 
-    # ── Split Row: Map (left, scale=7) + Proximity & Weather (right, scale=4) ──
+    # ── Step 2: Top-Level ZIP Status & Nearest Help Strip ──
+    triage_strip_html = gr.HTML(value=init_triage_html, label="Active Alerts & Nearest Help")
+
+    # ── Step 3: Interactive Map (left) + Proximity List & Weather Details (right) ──
     with gr.Row():
         with gr.Column(scale=7):
             map_html = gr.HTML(
@@ -724,8 +910,8 @@ def build() -> None:
     # ── Scam & Legitimacy Scanner Section ──
     gr.Markdown(
         "### 🔍 Scam & Legitimacy Inspector\n"
-        "Paste a suspicious flood relief message, QR/payment request, or URL to inspect domain integrity, "
-        "organisation verification, and AI risk signals."
+        "Received a suspicious flood relief message, QR/payment request, or link? Paste it below to verify domain integrity, "
+        "official registry status, and IBM Granite AI risk signals."
     )
 
     with gr.Row():
@@ -740,6 +926,10 @@ def build() -> None:
                 placeholder="https://example.org/donate",
                 lines=1,
             )
+            live_lookup_cb = gr.Checkbox(
+                label="Live WHOIS / Redirect Check (falls back with note if offline)",
+                value=True,
+            )
             with gr.Row():
                 preset_fake_sh = gr.Button("Scam: Fake Second Harvest", variant="secondary", size="sm")
                 preset_fake_fema = gr.Button("Scam: Fake FEMA Payout", variant="secondary", size="sm")
@@ -753,11 +943,23 @@ def build() -> None:
                 value=(
                     '<div class="rg-card" style="color:#a8a8a8;">'
                     "Enter a message or URL on the left (or pick a quick preset) and click "
-                    "<b>🔍 Scan & Verify</b> to view the threat score, check matrix, and nearest verified aid."
+                    "<b>🔍 Scan &amp; Verify</b> to view the threat score, check matrix, and nearest verified aid."
                     "</div>"
                 ),
                 label="Scan Verdict",
             )
+
+    with gr.Accordion("ℹ️ How IBM Granite Works & Future Scale Roadmap", open=False):
+        gr.Markdown(
+            "**How IBM Granite works in ReliefGuard (Three-Gate Pipeline):**\n"
+            "1. **Gate 1 (Deterministic Code — No AI):** Strips personal data (emails, phones, SSNs, names) with Microsoft Presidio before anything leaves your machine, checks official domain ownership against `verified_orgs.json`, runs optional live WHOIS/redirect checks, and flags payment/credential-harvesting scams.\n"
+            "2. **Gate 2 (IBM Granite via Ollama / watsonx.ai):** Evaluates the scrubbed text together with the target domain, ZIP hint, and nearby verified shelters to score 4 risk dimensions (`urgency_pressure`, `impersonation`, `geo_implausible`, `template_match`) and generate a plain-English explanation.\n"
+            "3. **Gate 3 (Deterministic Policy — Fail-Closed):** Applies weighted scoring and a hard cap (`<= 30`) whenever high-confidence scam indicators fire. **The AI model can lower trust or explain risk, never override a code-level block.**\n\n"
+            "**Future Scale-Up Roadmap (Beyond This Prototype):**\n"
+            "- Connect live **FEMA Open Shelters**, **211**, and state emergency feeds instead of the 6 Fort Myers prototype sites.\n"
+            "- Persist community scam reports and shelter check-ins in a database instead of in-memory state.\n"
+            "- Add SMS / WhatsApp bot intake for residents with low bandwidth during disasters, and deploy on **IBM Cloud Code Engine + watsonx.ai**."
+        )
 
     # ── Event wiring ──
     preset_fake_sh.click(
@@ -782,29 +984,29 @@ def build() -> None:
     )
 
     update_map_btn.click(
-        fn=_on_refresh_map,
+        fn=_on_zip_search,
         inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb],
-        outputs=[map_html, nearby_sites_html, weather_html],
+        outputs=[flood_zone_dd, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
     zip_input.submit(
-        fn=_on_refresh_map,
+        fn=_on_zip_search,
         inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb],
-        outputs=[map_html, nearby_sites_html, weather_html],
+        outputs=[flood_zone_dd, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
     site_type_dd.change(
         fn=_on_refresh_map,
         inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb],
-        outputs=[map_html, nearby_sites_html, weather_html],
+        outputs=[triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
     fresh_only_cb.change(
         fn=_on_refresh_map,
         inputs=[zip_input, flood_zone_dd, site_type_dd, fresh_only_cb],
-        outputs=[map_html, nearby_sites_html, weather_html],
+        outputs=[triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
     flood_zone_dd.change(
         fn=_on_zone_change,
         inputs=[flood_zone_dd, site_type_dd, fresh_only_cb],
-        outputs=[zip_input, map_html, nearby_sites_html, weather_html],
+        outputs=[zip_input, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )
 
     submit_btn.click(
@@ -818,5 +1020,5 @@ def build() -> None:
             fresh_only_cb,
             live_lookup_cb,
         ],
-        outputs=[result_html, map_html, nearby_sites_html, weather_html],
+        outputs=[result_html, triage_strip_html, map_html, nearby_sites_html, weather_html],
     )

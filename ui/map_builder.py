@@ -129,9 +129,12 @@ def _add_site_circle(target: folium.Map | folium.FeatureGroup, site: dict) -> No
     fresh_label = html.escape(_freshness_label(site))
 
     distance_line = ""
-    if site.get("distance_km") is not None:
-        distance_line = f"Distance: {html.escape(str(site['distance_km']))} km<br>"
+    if site.get("distance_mi") is not None:
+        distance_line = f"Distance: {html.escape(str(site['distance_mi']))} mi<br>"
+    elif site.get("distance_km") is not None:
+        distance_line = f"Distance: {html.escape(str(round(float(site['distance_km']) * 0.621371, 2)))} mi<br>"
 
+    directions_url = f"https://www.google.com/maps/dir/?api=1&destination={site['lat']},{site['lon']}"
     stale_note = "<br><b>&#9888;&#65039; Call before going</b>" if stale else ""
 
     popup_html = (
@@ -145,6 +148,7 @@ def _add_site_circle(target: folium.Map | folium.FeatureGroup, site: dict) -> No
         f"Last check-in: {minutes} min ago ({fresh_label})<br>"
         f"Confirmed by: {confirmations} people"
         f"{stale_note}"
+        f"<br><a href='{directions_url}' target='_blank' rel='noopener noreferrer'><b>&#128205; Directions</b></a>"
     )
 
     dash = "10 5" if stale else None
@@ -253,6 +257,48 @@ def _add_claim_square(target: folium.Map | folium.FeatureGroup, loc: dict) -> No
 # build_aid_and_risk_map — map-first layered view with HeatMap + LayerControl
 # ---------------------------------------------------------------------------
 
+def _add_alert_zones(target: folium.Map | folium.FeatureGroup, alert_geometries: list[dict]) -> None:
+    for feature in alert_geometries:
+        try:
+            props = feature.get("properties") or {}
+            event = html.escape(str(props.get("event") or "NWS Weather Alert"))
+            severity = html.escape(str(props.get("severity") or ""))
+            color = "#da1e28" if severity.lower() in ("extreme", "severe") else "#ff832b"
+            folium.GeoJson(
+                feature,
+                style_function=lambda _f, c=color: {
+                    "fillColor": c,
+                    "color": c,
+                    "weight": 2.5,
+                    "dashArray": "6 4",
+                    "fillOpacity": 0.18,
+                },
+                tooltip=f"NWS Alert: {event} ({severity})" if severity else f"NWS Alert: {event}",
+            ).add_to(target)
+        except Exception:
+            continue
+
+
+def _add_user_pin(target: folium.Map | folium.FeatureGroup, user_pin: dict) -> None:
+    lat = user_pin["lat"]
+    lon = user_pin["lon"]
+    label = html.escape(str(user_pin.get("label") or "Your Location"))
+    icon = folium.DivIcon(
+        html=(
+            '<div style="width:16px;height:16px;border-radius:50%;background:#0f62fe;'
+            'border:3px solid #ffffff;box-shadow:0 0 6px rgba(15,98,254,0.8);"></div>'
+        ),
+        icon_size=(16, 16),
+        icon_anchor=(8, 8),
+    )
+    folium.Marker(
+        location=[lat, lon],
+        icon=icon,
+        popup=folium.Popup(f"<b>{label}</b>", max_width=200),
+        tooltip=label,
+    ).add_to(target)
+
+
 def build_aid_and_risk_map(
     sites: list[dict],
     flood_zones: Optional[list[dict]] = None,
@@ -262,22 +308,28 @@ def build_aid_and_risk_map(
     claim_locations: Optional[list[dict]] = None,
     center: Optional[list[float]] = None,
     zoom: int = _DEFAULT_ZOOM,
+    alert_geometries: Optional[list[dict]] = None,
+    user_pin: Optional[dict] = None,
 ) -> str:
     """
     Build the unified map-first Folium HTML with toggleable layers:
       - Verified Shelters & Food
       - Flood Risk Zones
+      - Active NWS Alert Zones (when alert_geometries is present)
       - Community Report Heatmap (folium.plugins.HeatMap)
       - Scanned Claims (when claim_pin or claim_locations is present)
     """
     flood_zones = flood_zones or []
     report_clusters = report_clusters or []
     claim_locations = claim_locations or []
+    alert_geometries = alert_geometries or []
 
     if center and len(center) >= 2:
         map_center = [float(center[0]), float(center[1])]
     elif claim_pin and claim_pin.get("lat") is not None and claim_pin.get("lon") is not None:
         map_center = [float(claim_pin["lat"]), float(claim_pin["lon"])]
+    elif user_pin and user_pin.get("lat") is not None and user_pin.get("lon") is not None:
+        map_center = [float(user_pin["lat"]), float(user_pin["lon"])]
     else:
         map_center = list(_DEFAULT_CENTER)
 
@@ -291,9 +343,16 @@ def build_aid_and_risk_map(
     _add_flood_zones(flood_group, flood_zones)
     flood_group.add_to(fmap)
 
+    if alert_geometries:
+        alerts_group = folium.FeatureGroup(name="Active NWS Alert Zones", show=True)
+        _add_alert_zones(alerts_group, alert_geometries)
+        alerts_group.add_to(fmap)
+
     sites_group = folium.FeatureGroup(name="Verified Shelters & Food", show=True)
     for site in sites:
         _add_site_circle(sites_group, site)
+    if user_pin and user_pin.get("lat") is not None and user_pin.get("lon") is not None:
+        _add_user_pin(sites_group, user_pin)
     sites_group.add_to(fmap)
 
     heatmap_group = folium.FeatureGroup(name="Community Report Heatmap", show=True)

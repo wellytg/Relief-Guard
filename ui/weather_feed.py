@@ -64,6 +64,7 @@ def _parse_alerts(payload: dict, county_label: str) -> list[dict]:
     alerts: list[dict] = []
     for feat in features:
         props = (feat or {}).get("properties") or {}
+        geometry = (feat or {}).get("geometry")
         alerts.append(
             {
                 "event": str(props.get("event") or "Weather Advisory"),
@@ -73,9 +74,33 @@ def _parse_alerts(payload: dict, county_label: str) -> list[dict]:
                 "area": str(props.get("areaDesc") or county_label),
                 "expires": str(props.get("expires") or ""),
                 "description": str(props.get("description") or "")[:400],
+                "geometry": geometry,
             }
         )
     return alerts
+
+
+def _extract_alert_geometries(payload: dict, alerts: list[dict]) -> list[dict]:
+    """Build GeoJSON Feature dicts for NWS alerts that include polygon geometry."""
+    features = payload.get("features") or []
+    geo_features: list[dict] = []
+    for idx, feat in enumerate(features):
+        geom = (feat or {}).get("geometry")
+        if not geom:
+            continue
+        alert = alerts[idx] if idx < len(alerts) else {}
+        geo_features.append(
+            {
+                "type": "Feature",
+                "geometry": geom,
+                "properties": {
+                    "event": alert.get("event", "Weather Advisory"),
+                    "severity": alert.get("severity", "Unknown"),
+                    "headline": alert.get("headline", ""),
+                },
+            }
+        )
+    return geo_features
 
 
 def _severity_color(severity: str) -> str:
@@ -196,11 +221,13 @@ def get_weather_advisory(
         resp.raise_for_status()
         payload = resp.json()
         alerts = _parse_alerts(payload, county_label)
+        alert_geometries = _extract_alert_geometries(payload, alerts)
         status = "live"
         note: Optional[str] = None
     except Exception as exc:
         _logger.debug("NWS live alert fetch failed (%s); using fallback links.", exc)
         alerts = []
+        alert_geometries = []
         status = "fallback"
         note = _FALLBACK_NOTE
 
@@ -218,6 +245,7 @@ def get_weather_advisory(
         "status": status,
         "note": note,
         "alerts": alerts,
+        "alert_geometries": alert_geometries,
         "links": links,
         "summary_html": summary_html,
     }
