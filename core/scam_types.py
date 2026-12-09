@@ -104,8 +104,11 @@ def classify(
         matches["contractor"] = "Asks for an upfront fee for repairs or cleanup"
     if _SHELTER_RE.search(t) and _REDIRECT_RE.search(t):
         matches["shelter_redirect"] = "Tells people a shelter or aid site has closed or moved"
-    if has_url or _LINK_RE.search(re.sub(r"\S+@\S+", " ", t)) or any(
-        phrase in sig for phrase in ("shortened", "new domain", "unverified domain", "malformed")
+    if (
+        any(phrase in sig for phrase in ("shortened", "new domain", "unverified domain", "malformed", "lookalike", "raw ip", "punycode", "uncommon domain ending"))
+        or (has_url or _LINK_RE.search(re.sub(r"\S+@\S+", " ", t)))
+        and score is not None
+        and score <= 60
     ):
         matches["link"] = "Contains a link; open links only from official sites"
     if _PHONE_RE.search(t) and ("not on a verified list" in sig or "premium-rate" in sig):
