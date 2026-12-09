@@ -3,6 +3,8 @@
 **Verified aid map and scam threat intelligence for disaster relief: find trusted food, shelter, and live weather alerts first — keep scams off the map**
 
 > Track: AI for Good · IBM SkillsBuild AI Builders Challenge – North America
+>
+> **Live demo:** https://relief-guard-app.2i526jq0pirj.us-south.codeengine.appdomain.cloud/ (demo data is simulated)
 
 ---
 
@@ -23,7 +25,11 @@ ReliefGuard combines **immediate ZIP-first aid coordination** with a **Three-Gat
 3. **urlscan / Scamadviser-Style Threat Inspector**
    - Paste any suspicious message, payment ask, or URL (even embedded inside message text). Gate 1 extracts links, strips personal data, and runs deterministic checks; **IBM Granite** scores semantic fraud risk and writes a 1–2 sentence explanation; Gate 3 enforces hard policy caps and routes flagged users to the nearest verified aid site.
 4. **Threat Feed & Shelter Permission Gate (Tab 2)**
-   - Coordinators and shelter managers get a unified triage feed (KPI summary, 10-claim batch scan onto the map, clickable Claim Inspector, and Approve/Block log) alongside a single-choke **`apply_status_change()`** permission gate shared live with Tab 1 so impostors cannot hijack shelter status.
+   - Coordinators and shelter managers get a unified triage feed (KPI summary, 10-claim batch scan onto the map, clickable Claim Inspector, and Approve/Block log) alongside a single-choke **`apply_status_change()`** permission gate shared live with Tab 1 so impostors cannot hijack shelter status. Scan results for the 10 demo claims are preloaded, so scores and reasons show on first load.
+5. **Contributor Suggestions That Cannot Hijack a Listing**
+   - Anyone can suggest a food, shelter or water site from Tab 1. A suggestion stays **pending** in the coordinator's moderation queue and is never shown on the public map until a coordinator approves it. A suggestion that matches a verified site but changes its contact or address is **flagged as a possible hijack** and cannot overwrite the verified site. The verification contact is shown only to coordinators, never on the map.
+6. **Last Check-In on Every Site**
+   - Every map popup, site card and status row shows "Last check-in: 35m ago (time)". Fresh is under 2 hours, ageing 2–6 hours, stale over 6 hours. Stale sites carry a warning not to travel there until you re-verify by phone, repeated next to the directions link. Only an approved check-in resets a site to fresh.
 
 ---
 
@@ -81,6 +87,7 @@ RAW INPUT (text, optional URL, ZIP/location, live_lookup toggle)
 
 - **IBM Bob** scaffolded the initial Three-Gate pipeline (`core/gate1_extractor.py`, `core/gate2_model.py`, `core/gate3_scorer.py`), built the dual Ollama / `watsonx.ai` backend wiring, implemented `apply_status_change()` in `ui/site_manager.py`, configured OpenStreetMap rendering in `ui/map_builder.py`, created `core/check_granite.py`, and built the core `pytest` suite.
 - **IBM Granite** (`granite4:tiny-h` locally via Ollama; `ibm/granite-4-h-small` in cloud via `watsonx.ai`) acts strictly as Gate 2's semantic risk evaluator and explainer—never seeing raw PII and never able to override deterministic Gate 1 / Gate 3 blocks.
+- **Final fixes with IBM Granite:** after Bob's tokens ran out, the challenge mentors approved IBM Granite for the last fixes. The contributor suggestion queue, the last check-in display, the preloaded demo scores and the first-screen clean-up were made with IBM Granite (`granite4:tiny-h` and `granite4:small-h`, run locally) from written prompts, with an AI assistant writing the prompts and checking each result. A few small repairs and the acceptance tests were written by that assistant.
 
 ---
 
@@ -112,6 +119,9 @@ RAW INPUT (text, optional URL, ZIP/location, live_lookup toggle)
 | 5 | Click **`Legit: Second Harvest`** → **`🔍 Scan & Verify`** | Score ≥ 61 · `LIKELY LEGITIMATE` · verified org & domain match `PASS` |
 | 6 | **Tab 2 (`🛡️ Threat Feed & Shelter Gate`)** → **`🔍 Scan All & Update Map`** | 10 claim squares plotted, KPI strip (`5 Flagged / 2 Suspicious / 3 Pass`), clickable Claim Inspector + Approve/Block |
 | 7 | **Tab 2 → Shelter Status & Permission Gate** (Buttons 1, 2, 3) | Button 1 & 2 `BLOCKED`; Button 3 (`mgr_b` on `shelter_b`) `ALLOWED` → resets check-in to `0m` and updates Tab 1 map live |
+| 8 | **Tab 1 → `➕ Suggest an aid site`**: name `Riverside Church Pantry`, ZIP `33901` → Submit | `Received as sug_1: pending coordinator review`; the site is not on the map |
+| 9 | Suggest again with name `Eastbank Community Shelter` and a different phone | Tab 2 moderation queue shows `⚠️ Possible hijack`; **Approve** is refused in red |
+| 10 | **Tab 2 → Moderation Queue**: ID `sug_1` → **Approve** | `Approved: Riverside Church Pantry published with fresh check-in`; it appears on the next map search |
 
 ---
 
@@ -139,7 +149,7 @@ Open `http://127.0.0.1:7860` (set `GRADIO_SERVER_PORT=7865` if port `7860` is bu
 ### 4. Run Tests & Verify Granite Connection
 ```bash
 pytest tests/ -v
-# Expected: 141 passed, 10 skipped (live watsonx.ai score-range checks)
+# Expected: 145 passed, 10 skipped (live watsonx.ai score-range checks)
 
 RG_BACKEND=ollama python core/check_granite.py
 python demo_runner.py   # optional CLI walkthrough
@@ -149,7 +159,7 @@ python demo_runner.py   # optional CLI walkthrough
 
 ## Deploying Online (IBM Cloud Code Engine + watsonx.ai)
 
-This repository includes a [Dockerfile](file:///C:/IBMhackathon/reliefguard/Dockerfile) and [.dockerignore](file:///C:/IBMhackathon/reliefguard/.dockerignore), and [ui/app.py](file:///C:/IBMhackathon/reliefguard/ui/app.py) honours `GRADIO_SERVER_NAME` and `PORT` / `GRADIO_SERVER_PORT`.
+This repository includes a [Dockerfile](Dockerfile) and [.dockerignore](.dockerignore), and [ui/app.py](ui/app.py) honours `GRADIO_SERVER_NAME` and `PORT` / `GRADIO_SERVER_PORT`.
 
 1. **Create a watsonx.ai project** in IBM Cloud and generate an IAM API key (`WATSONX_API_KEY`, `WATSONX_PROJECT_ID`).
 2. **In IBM Cloud → Containers → Serverless (Code Engine):**
@@ -194,7 +204,9 @@ reliefguard/
 │   ├── app.py                       Gradio entry point (2 tabs, Carbon theme, PORT/0.0.0.0 aware)
 │   ├── resident_view.py             Tab 1: ZIP-first help triage, expandable map, threat inspector
 │   ├── coordinator_view.py          Tab 2: Threat Feed + Claim Inspector + Shelter Permission Gate
-│   ├── site_manager.py              freshness, proximity ranking (miles), live report store, apply_status_change()
+│   ├── site_manager.py              freshness, last check-in text, proximity ranking (miles), live report store, apply_status_change()
+│   ├── suggestions.py               contributor suggestions: pending queue, hijack flag, approve/block
+│   ├── suggest_view.py              Tab 1 suggestion form + Tab 2 moderation queue
 │   ├── map_builder.py               Folium map (layers, HeatMap, Fullscreen, NWS alert polygons, directions)
 │   ├── weather_feed.py              live NWS alerts/polygons (api.weather.gov) + official fallback links
 │   ├── flood_zones.py               GeoJSON hazard overlay loader
@@ -206,6 +218,7 @@ reliefguard/
 │   ├── test_gate2.py                Gate 2 Granite prompt, clamping, explanation & cache tests
 │   ├── test_gate3.py                Gate 3 scoring, hard floor, audit log & inspection tests
 │   ├── test_geo_weather.py          miles proximity, NWS alerts/polygons, Oklahoma & expandable map tests
+│   ├── test_p0_suggestions.py       suggestions stay pending, hijack flagged, approve publishes fresh
 │   ├── test_pipeline.py             end-to-end smoke + fail-closed tests
 │   ├── test_submittable.py          demo verdicts, unique live IDs, PII prompt safety & offline checks
 │   ├── test_m0_scan_all.py          batch scan distribution (5 FLAGGED / 3 PASS / 2 SUSPICIOUS)

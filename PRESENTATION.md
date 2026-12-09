@@ -27,7 +27,7 @@ Keep text minimal — judges read fast. One idea per slide.
 | # | Title | Content |
 |---|---|---|
 | 1 | **ReliefGuard** | Project name + your name + "AI for Good Challenge" + tagline: "Trust verification for disaster relief — protecting victims, surfacing legitimate aid" |
-| 2 | **The Problem** | FTC stat: X fraud reports within 72 hrs of Hurricane Ian. One real headline screenshot. One sentence: "Nobody is building the defence from the victim's side." |
+| 2 | **The Problem** | "Consumers lost $36 million to charity scams in 2025, up 64% from $22 million in 2024." (FTC, via Hearst Television, Nov 2026). One real headline screenshot. One sentence: "Nobody is building the defence from the victim's side." |
 | 3 | **Three-Gate Architecture** | The pipeline diagram from PLAN.md, cleaned up. Gate 1 (code) → Gate 2 (Granite) → Gate 3 (code). Highlight: PII stripped at Gate 1, model cannot override policy floor at Gate 3. |
 | 4 | **How IBM Bob Was Used** | 3–4 specific screenshots of Bob in action: scaffolding the pipeline, writing the PII stripper, tuning the Granite prompt, building the map. Not "I used Bob to help" — show the actual tool calls. |
 | 5 | **Demo** | Two side-by-side screenshots: scam input → 12/100 red + map pin outside flood zone. Legit input → 91/100 green + verified badge. |
