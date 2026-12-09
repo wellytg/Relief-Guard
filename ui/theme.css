@@ -803,3 +803,31 @@ html, body, .gradio-container, .gradio-container .main, .gradio-container .wrap 
   color: #ff8389;
   font-size: 15px;
 }
+
+.rg-nextsteps {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 4px solid #0f62fe;
+  background: rgba(15,98,254,0.10);
+  border-radius: 4px;
+}
+
+.rg-nextsteps ul {
+  margin: 4px 0 0 18px;
+  padding: 0;
+}
+
+.rg-nextsteps li {
+  margin: 4px 0;
+  color: #f4f4f4;
+}
+
+.rg-nextsteps-report {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.rg-nextsteps-report a {
+  color: #78a9ff;
+  text-decoration: underline;
+}
