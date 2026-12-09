@@ -68,3 +68,10 @@ build/
 
 # Keep pre-scored Granite cache (committed intentionally)
 !data/cache/gate2_cache.json
+
+# -- Internal planning docs (never publish) ---
+CHECKPOINT.md
+ORCHESTRATION.md
+PLAN.md
+Submittable.md
+MAPBUILD.md

@@ -1,11 +1,9 @@
-# ui/coordinator_view.py — wired to real pipeline in Wave 2 (I3)
+# ui/coordinator_view.py — M2 rewrite: on-load map, Load sample data, permission gate
 
 import json
 import pathlib
-import re
 import sys
 
-# Ensure project root is on sys.path
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
 import gradio as gr
@@ -13,48 +11,14 @@ from core.pipeline import run_batch as pipeline_run_batch
 from core.schema import RawInput
 
 try:
-    from ui.geocoder import geocode
     from ui.flood_zones import load_flood_zones
-    from ui.map_builder import build_coordinator_map
+    from ui.map_builder import build_coordinator_map, build_site_map
+    from ui.site_manager import load_sites
     _MAP_AVAILABLE = True
 except ImportError:
     _MAP_AVAILABLE = False
 
 _DEMO_PATH = pathlib.Path(__file__).parent.parent / "data" / "demo_inputs.json"
-
-_ZIP_RE = re.compile(r'\b\d{5}(-\d{4})?\b')
-
-
-def _extract_zip(text: str) -> "str | None":
-    """Return the first US zip code found in text, or None."""
-    m = _ZIP_RE.search(text)
-    return m.group(0)[:5] if m else None
-
-
-def _build_batch_map_html(results: list, demo_items: list) -> str:
-    """Geocode each result's zip and return a Folium map HTML string."""
-    if not _MAP_AVAILABLE:
-        return ""
-
-    locations = []
-    for result in results:
-        item_id = result["id"]
-        score = result["score"]
-        demo = next((d for d in demo_items if d["id"] == item_id), None)
-        text = demo["text"] if demo else ""
-        zip_code = _extract_zip(text)
-        if not zip_code:
-            continue
-        coords = geocode(zip_code)
-        if coords is None:
-            continue
-        locations.append({"lat": coords["lat"], "lon": coords["lon"], "label": item_id, "trust_score": score})
-
-    if not locations:
-        return ""
-
-    flood_zones = load_flood_zones()
-    return build_coordinator_map(locations, flood_zones)
 
 
 def _load_demo_items() -> list:
@@ -63,7 +27,6 @@ def _load_demo_items() -> list:
 
 
 def _initial_rows(demo_items: list) -> list:
-    """Build the initial table with PENDING rows (no scores yet)."""
     return [
         [item["id"], item["text"][:80], "PENDING", "", ""]
         for item in demo_items
@@ -72,10 +35,14 @@ def _initial_rows(demo_items: list) -> list:
 
 def _real_scan_all(demo_items: list) -> list:
     """Run the real pipeline over all demo items and return table rows."""
-    raws: list[RawInput] = [
-        {"id": item["id"], "text": item["text"], "url": item.get("url")}
-        for item in demo_items
-    ]
+    raws: list[RawInput] = []
+    for item in demo_items:
+        raw: RawInput = {"id": item["id"], "text": item["text"], "url": item.get("url")}  # type: ignore[misc]
+        if "domain_age_days" in item:
+            raw["domain_age_days"] = item["domain_age_days"]  # type: ignore[misc]
+        if "redirects_to" in item:
+            raw["redirects_to"] = item["redirects_to"]  # type: ignore[misc]
+        raws.append(raw)
     results = pipeline_run_batch(raws)
     rows = []
     for result in results:
@@ -88,26 +55,62 @@ def _real_scan_all(demo_items: list) -> list:
             flag = "🟡 SUSPICIOUS"
         else:
             flag = "🟢 PASS"
-        # Find the matching demo item preview
         demo = next((d for d in demo_items if d["id"] == result["id"]), None)
         preview = demo["text"][:80] if demo else result["id"]
         rows.append([result["id"], preview, "SCANNED", score, flag])
     return rows
 
 
+def _build_initial_map() -> str:
+    if not _MAP_AVAILABLE:
+        return ""
+    try:
+        sites = load_sites()
+        flood_zones = load_flood_zones("lee_fl")
+        return build_site_map(sites, flood_zones)
+    except Exception:
+        return ""
+
+
+def _build_scan_map(rows: list, demo_items: list) -> str:
+    """Build coordinator map with both sites and claim squares after scanning."""
+    if not _MAP_AVAILABLE:
+        return ""
+    try:
+        sites = load_sites()
+        flood_zones = load_flood_zones("lee_fl")
+
+        # Build claim locations from results + stored lat/lon
+        claim_locations = []
+        for row in rows:
+            item_id = row[0]
+            score = row[3]
+            demo = next((d for d in demo_items if d["id"] == item_id), None)
+            if demo and "lat" in demo and "lon" in demo:
+                claim_locations.append({
+                    "lat": demo["lat"],
+                    "lon": demo["lon"],
+                    "label": item_id,
+                    "trust_score": score,
+                    "signals": [],
+                })
+
+        return build_coordinator_map(sites, claim_locations, flood_zones)
+    except Exception:
+        return ""
+
+
 def build() -> None:
-    """Render the Coordinator Inbox tab inside the current gr.Blocks context."""
+    """Render the Coordinator Inbox tab."""
     gr.Markdown(
         "### Coordinator Inbox\n"
-        "Batch-scan all demo items and approve or block individual entries."
+        "The map shows verified aid sites. Use **Load sample data** to scan all 10 demo claims and see their verdicts on the map."
     )
 
     demo_items = _load_demo_items()
 
-    # --- state ---
-    decisions_state = gr.State({})   # {id: "APPROVED" | "BLOCKED"}
+    decisions_state = gr.State({})
 
-    # --- table ---
     table = gr.Dataframe(
         headers=["ID", "Preview", "Status", "Score", "Flag"],
         value=_initial_rows(demo_items),
@@ -117,9 +120,11 @@ def build() -> None:
         wrap=True,
     )
 
-    scan_btn = gr.Button("🔍 Scan All", variant="primary")
+    with gr.Row():
+        scan_btn = gr.Button("🔍 Scan All", variant="primary")
+        load_btn = gr.Button("📍 Load sample data", variant="secondary")
 
-    map_html = gr.HTML(value="", label="Batch Map")
+    map_html = gr.HTML(value=_build_initial_map(), label="Aid Map")
 
     gr.Markdown("---")
     gr.Markdown("#### Row Action")
@@ -145,12 +150,11 @@ def build() -> None:
 
     def _on_scan_all():
         rows = _real_scan_all(demo_items)
-        # Reconstruct results list from rows to pass to map builder
-        results = [
-            {"id": row[0], "score": row[3]}
-            for row in rows
-        ]
-        html = _build_batch_map_html(results, demo_items)
+        return rows, _build_initial_map()
+
+    def _on_load_sample():
+        rows = _real_scan_all(demo_items)
+        html = _build_scan_map(rows, demo_items)
         return rows, html
 
     def _on_approve(sel_id: str, decisions: dict):
@@ -173,13 +177,13 @@ def build() -> None:
         return "\n".join(f"{k}  →  {v}" for k, v in decisions.items())
 
     scan_btn.click(fn=_on_scan_all, inputs=[], outputs=[table, map_html])
+    load_btn.click(fn=_on_load_sample, inputs=[], outputs=[table, map_html])
 
     approve_btn.click(
         fn=_on_approve,
         inputs=[selected_id, decisions_state],
         outputs=[decisions_state, decision_log],
     )
-
     block_btn.click(
         fn=_on_block,
         inputs=[selected_id, decisions_state],

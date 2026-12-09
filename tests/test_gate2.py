@@ -121,7 +121,7 @@ def test_gate2_error_state(item_id):
 
 def test_score_returns_error_when_cache_absent(tmp_path, monkeypatch):
     """
-    If the cache file does not exist and no live API credentials are set,
+    If the cache file does not exist and no live backend is reachable,
     score() must return a ConfidenceVector with gate2_error=True.
     """
     import core.gate2_model as gm
@@ -130,8 +130,17 @@ def test_score_returns_error_when_cache_absent(tmp_path, monkeypatch):
     fake_cache = str(tmp_path / "nonexistent_cache.json")
     monkeypatch.setattr(gm, "_CACHE_PATH", fake_cache)
 
-    # Ensure no credentials leak in from the environment or .env file.
-    # Patch load_dotenv to be a no-op so .env is not re-read inside score().
+    # Patch both backends to fail so the fail-closed path is exercised
+    def _fail_ollama(prompt):
+        raise ConnectionError("Ollama unavailable in test")
+
+    def _fail_watsonx(prompt):
+        raise ConnectionError("watsonx unavailable in test")
+
+    monkeypatch.setattr(gm, "_call_ollama", lambda prompt: _fail_ollama(prompt))
+    monkeypatch.setattr(gm, "_call_watsonx", lambda prompt: _fail_watsonx(prompt))
+
+    # Also disable watsonx credentials in case backend falls through
     import dotenv
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: False)
     monkeypatch.delenv("WATSONX_API_KEY", raising=False)

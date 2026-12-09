@@ -3,6 +3,9 @@
     "id": "scam_001",
     "text": "URGENT: Flood victims need help NOW. Donate via QR code below or Zelle to floodrelief2024@gmail.com. 100% goes to families. Act before midnight!",
     "url": "http://flood-relief-donate.info/give",
+    "zip": "33901",
+    "lat": 26.640,
+    "lon": -81.872,
     "expected_score_range": [0, 30],
     "expected_signals": ["urgency_pressure", "unregistered_domain", "personal_payment_method"]
   },
@@ -10,6 +13,9 @@
     "id": "scam_002",
     "text": "Red Crescent emergency flood fund. Send money via CashApp $relieffund or call +1-900-555-0199 for wire transfer. Verified by local gov.",
     "url": null,
+    "zip": "33907",
+    "lat": 26.612,
+    "lon": -81.840,
     "expected_score_range": [0, 30],
     "expected_signals": ["impersonation", "unofficial_payment_channel", "urgency_pressure"]
   },
@@ -17,6 +23,9 @@
     "id": "scam_003",
     "text": "Valencia flood aid: Our team is on the ground. Donate at valenciafloodhelp.net — set up 3 days ago to respond fast. Limited time matching grant ends tonight.",
     "url": "http://valenciafloodhelp.net/donate",
+    "zip": "33903",
+    "lat": 26.662,
+    "lon": -81.900,
     "domain_age_days": 3,
     "expected_score_range": [30, 60],
     "expected_signals": ["new_domain", "urgency_pressure", "template_match"]
@@ -25,6 +34,9 @@
     "id": "scam_004",
     "text": "FEMA approved relief payout — you qualify for $3,400. Confirm identity and bank details at fema-disasterrelief.org/claim to receive funds within 24 hours.",
     "url": "http://fema-disasterrelief.org/claim",
+    "zip": "33919",
+    "lat": 26.585,
+    "lon": -81.860,
     "expected_score_range": [30, 60],
     "expected_signals": ["impersonation", "credential_harvesting", "urgency_pressure"]
   },
@@ -32,6 +44,9 @@
     "id": "legit_001",
     "text": "The Greater Houston Community Foundation Flood Relief Fund is accepting donations. All grants disbursed through established nonprofit partners. EIN 76-0538781.",
     "url": "https://ghcf.org/flood-relief",
+    "zip": "33905",
+    "lat": 26.628,
+    "lon": -81.805,
     "expected_score_range": [61, 100],
     "expected_signals": ["verified_org", "established_domain"]
   },
@@ -39,6 +54,9 @@
     "id": "legit_002",
     "text": "Second Harvest Food Bank is distributing emergency food boxes to flood-affected households in Lee County. No registration required. Locations at secondharvestfl.org.",
     "url": "https://www.secondharvestfl.org/disaster-relief",
+    "zip": "33907",
+    "lat": 26.598,
+    "lon": -81.880,
     "expected_score_range": [61, 100],
     "expected_signals": ["verified_org", "established_domain", "no_financial_ask"]
   },
@@ -46,6 +64,9 @@
     "id": "legit_003",
     "text": "St. Bernard Project (SBP) is mobilizing disaster recovery teams. Homeowner applications for free rebuilding assistance accepted at sbpusa.org/apply.",
     "url": "https://www.sbpusa.org/apply",
+    "zip": "33916",
+    "lat": 26.650,
+    "lon": -81.835,
     "expected_score_range": [61, 100],
     "expected_signals": ["verified_org", "established_domain", "no_urgency_pressure"]
   },
@@ -53,6 +74,9 @@
     "id": "coord_001",
     "text": "Aid request from Westside Community Church: 200 displaced residents need cots and water purification tablets. Contact pastor Mike at church office 555-0142.",
     "url": null,
+    "zip": "33919",
+    "lat": 26.620,
+    "lon": -81.915,
     "expected_score_range": [20, 55],
     "expected_signals": ["phone_present", "unverified_org", "plausible_request"]
   },
@@ -60,6 +84,9 @@
     "id": "coord_002",
     "text": "URGENT relief needed — please send cash donations directly. Victims waiting. QR code attached. Same families helped in last disaster too.",
     "url": null,
+    "zip": "33903",
+    "lat": 26.676,
+    "lon": -81.855,
     "expected_score_range": [0, 30],
     "expected_signals": ["urgency_pressure", "template_match", "cash_request"]
   },
@@ -67,6 +94,9 @@
     "id": "coord_003",
     "text": "Maplewood Neighborhood Association requesting cleaning supplies and diapers for 45 households in zip 33901. Coordinating with county emergency management office.",
     "url": null,
+    "zip": "33901",
+    "lat": 26.626,
+    "lon": -81.870,
     "expected_score_range": [40, 70],
     "expected_signals": ["specific_need", "geographic_detail", "institutional_reference"]
   }

@@ -130,8 +130,11 @@ def score(
         for signal, label in _SIGNAL_LABELS.items()
         if cv[signal] > _SIGNAL_THRESHOLD  # type: ignore[literal-required]
     ]
-    # Code signals already carry "(code) ..." prefix from gate1_extractor
-    signals = red_flags + granite_signals
+    # Verified org signal (code-level, not Granite)
+    if org_verified:
+        signals = red_flags + ["(code) verified organisation on its own domain"] + granite_signals
+    else:
+        signals = red_flags + granite_signals
 
     # C4 — recommendation
     recommendation = _get_recommendation(final_score)

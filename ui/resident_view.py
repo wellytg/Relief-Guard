@@ -1,11 +1,12 @@
-# ui/resident_view.py — wired to real pipeline in Wave 2 (I2)
+# ui/resident_view.py — M2/M3 rewrite: on-load map, nearest verified site
 
 import hashlib
 import json
+import math
 import re
 import sys
 import pathlib
-# Ensure the project root is on sys.path when running from ui/
+
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
 import gradio as gr
@@ -16,7 +17,6 @@ _DEMO_PATH = pathlib.Path(__file__).parent.parent / "data" / "demo_inputs.json"
 
 
 def _load_demo_index() -> dict[str, str]:
-    """Return {text: id} for all demo items for quick lookup."""
     try:
         with open(_DEMO_PATH, encoding="utf-8") as fh:
             items = json.load(fh)
@@ -29,28 +29,68 @@ _DEMO_INDEX: dict[str, str] = _load_demo_index()
 
 
 def _make_item_id(text: str, url: str) -> str:
-    """
-    C2: If text exactly matches a demo item, return its demo id.
-    Otherwise return 'live_' + first 12 hex chars of sha256(text+url).
-    """
     if text in _DEMO_INDEX:
         return _DEMO_INDEX[text]
     h = hashlib.sha256((text + (url or "")).encode("utf-8")).hexdigest()
     return f"live_{h[:12]}"
 
+
 try:
-    from ui.geocoder import geocode
     from ui.flood_zones import load_flood_zones
-    from ui.map_builder import build_resident_map
+    from ui.map_builder import build_resident_map, build_site_map
+    from ui.site_manager import load_sites, freshness
     _MAP_AVAILABLE = True
 except Exception:
     _MAP_AVAILABLE = False
 
 
+# ---------------------------------------------------------------------------
+# Nearest non-stale verified site
+# ---------------------------------------------------------------------------
+
+def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Return approximate distance in km between two lat/lon points."""
+    R = 6371.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
+    return R * 2 * math.asin(math.sqrt(a))
+
+
+def _find_nearest_site(lat: float, lon: float, need_type: str, sites: list) -> dict | None:
+    """
+    Find the nearest non-stale site matching need_type (food/shelter).
+    Falls back to any non-stale site if no type match exists.
+    Returns None if all sites are stale.
+    """
+    non_stale = [s for s in sites if freshness(s) != "stale"]
+    if not non_stale:
+        return None
+
+    # Prefer matching type
+    typed = [s for s in non_stale if s.get("type") == need_type]
+    candidates = typed if typed else non_stale
+
+    return min(
+        candidates,
+        key=lambda s: _haversine(lat, lon, s["lat"], s["lon"]),
+    )
+
+
+def _guess_need_type(text: str) -> str:
+    text_lower = text.lower()
+    if any(w in text_lower for w in ("food", "meal", "nutrition", "pantry", "kitchen", "hunger")):
+        return "food"
+    return "shelter"
+
+
+# ---------------------------------------------------------------------------
+# Pipeline runner
+# ---------------------------------------------------------------------------
+
 def _real_run(text: str, url: str) -> dict:
-    """Call the real pipeline and return a plain dict for the renderer."""
     item_id = _make_item_id(text, url.strip())
-    # For demo items, also pull fixture fields (domain_age_days, redirects_to)
     demo_extra: dict = {}
     if item_id in {v for v in _DEMO_INDEX.values()}:
         try:
@@ -74,12 +114,16 @@ def _real_run(text: str, url: str) -> dict:
     return dict(result)
 
 
+# ---------------------------------------------------------------------------
+# Result renderer
+# ---------------------------------------------------------------------------
+
 def _score_color(score: int) -> str:
     if score <= 30:
-        return "#c0392b"   # red
+        return "#c0392b"
     if score <= 60:
-        return "#e67e22"   # amber
-    return "#27ae60"       # green
+        return "#e67e22"
+    return "#27ae60"
 
 
 def _status_label(score: int, hard_floored: bool) -> str:
@@ -90,7 +134,7 @@ def _status_label(score: int, hard_floored: bool) -> str:
     return "LIKELY LEGITIMATE"
 
 
-def _render_result(result: dict) -> str:
+def _render_result(result: dict, nearest_site: dict | None = None) -> str:
     score = result["score"]
     color = _score_color(score)
     status = _status_label(score, result["hard_floored"])
@@ -106,8 +150,22 @@ def _render_result(result: dict) -> str:
         if result.get("unverified")
         else ""
     )
+
+    # Nearby verified site banner for SCAM/SUSPICIOUS
+    nearby_html = ""
+    if nearest_site and status in ("SCAM", "SUSPICIOUS"):
+        minutes = nearest_site.get("checkin_minutes_ago", "?")
+        nearby_html = (
+            '<div style="background:#d4edda;border:1px solid #27ae60;border-radius:6px;'
+            'padding:8px 12px;margin-bottom:12px;color:#155724;">'
+            f"✅ <b>Verified help nearby:</b> {nearest_site['name']} "
+            f"({nearest_site.get('type','?')}, checked in {minutes} min ago)"
+            "</div>"
+        )
+
     return f"""
 {unverified_banner}
+{nearby_html}
 <div class="rg-card" style="max-width:560px">
   <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px">
     <div style="background:{color};color:#fff;border-radius:50%;width:72px;height:72px;
@@ -139,39 +197,101 @@ def _render_result(result: dict) -> str:
 """
 
 
-def _extract_zip(text: str) -> "str | None":
-    m = re.search(r'\b\d{5}(-\d{4})?\b', text)
-    return m.group(0)[:5] if m else None
+# ---------------------------------------------------------------------------
+# Map builders
+# ---------------------------------------------------------------------------
 
-
-def _build_map_html(text: str, trust_score: int) -> str:
+def _build_initial_map() -> str:
+    """Build the on-load map with 6 sites and Lee County flood zone."""
     if not _MAP_AVAILABLE:
         return ""
-    zip_code = _extract_zip(text)
-    if not zip_code:
+    try:
+        sites = load_sites()
+        flood_zones = load_flood_zones("lee_fl")
+        return build_site_map(sites, flood_zones)
+    except Exception:
         return ""
-    coords = geocode(zip_code)
-    if coords is None:
-        return ""
-    lat = coords["lat"]
-    lon = coords["lon"]
-    flood_zone_features = load_flood_zones()
-    return build_resident_map(lat, lon, label=zip_code, trust_score=trust_score,
-                               flood_zones=flood_zone_features)
 
+
+def _build_claim_map(lat: float, lon: float, label: str, trust_score: int,
+                     nearest_site: dict | None = None) -> str:
+    """Build map after a claim is checked."""
+    if not _MAP_AVAILABLE:
+        return ""
+    try:
+        sites = load_sites()
+        flood_zones = load_flood_zones("lee_fl")
+        return build_resident_map(
+            lat=lat, lon=lon, label=label, trust_score=trust_score,
+            flood_zones=flood_zones, sites=sites, nearest_site=nearest_site,
+        )
+    except Exception:
+        return ""
+
+
+# ---------------------------------------------------------------------------
+# Event handlers
+# ---------------------------------------------------------------------------
 
 def _on_submit(text: str, url: str) -> tuple:
     if not text.strip():
         empty = "<p style='color:#888'>Enter a message or URL above and press <b>Check This</b>.</p>"
-        return empty, ""
+        return empty, _build_initial_map()
+
     result = _real_run(text, url)
-    score_html = _render_result(result)
-    map_html = _build_map_html(text, result["score"])
+    score = result["score"]
+    hard_floored = result.get("hard_floored", False)
+    status = _status_label(score, hard_floored)
+
+    # M3: find nearest site for SCAM/SUSPICIOUS using stored lat/lon when available
+    nearest_site = None
+    lat, lon = None, None
+
+    # Try to get lat/lon from demo_inputs first
+    item_id = result.get("id", "")
+    try:
+        with open(_DEMO_PATH, encoding="utf-8") as fh:
+            demo_items = json.load(fh)
+        demo = next((d for d in demo_items if d["id"] == item_id), None)
+        if demo and "lat" in demo:
+            lat = demo["lat"]
+            lon = demo["lon"]
+    except Exception:
+        pass
+
+    if lat is None:
+        # Fallback: extract zip and geocode
+        m = re.search(r'\b\d{5}(-\d{4})?\b', text)
+        zip_code = m.group(0)[:5] if m else None
+        if zip_code:
+            try:
+                from ui.geocoder import geocode
+                coords = geocode(zip_code)
+                if coords:
+                    lat, lon = coords["lat"], coords["lon"]
+            except Exception:
+                pass
+
+    if lat is not None and status in ("SCAM", "SUSPICIOUS") and _MAP_AVAILABLE:
+        need_type = _guess_need_type(text)
+        try:
+            sites = load_sites()
+            nearest_site = _find_nearest_site(lat, lon, need_type, sites)
+        except Exception:
+            pass
+
+    score_html = _render_result(result, nearest_site)
+
+    if lat is not None:
+        map_html = _build_claim_map(lat, lon, item_id or "claim", score, nearest_site)
+    else:
+        map_html = _build_initial_map()
+
     return score_html, map_html
 
 
 def build() -> None:
-    """Render the Resident Scanner tab inside the current gr.Blocks context."""
+    """Render the Resident Scanner tab."""
     gr.Markdown("### Resident Scanner\nPaste a suspicious message, donation request, or URL to check its trustworthiness.")
 
     with gr.Row():
@@ -194,7 +314,7 @@ def build() -> None:
                 label="Result",
             )
 
-    map_html = gr.HTML(value="", label="Flood Risk Map")
+    map_html = gr.HTML(value=_build_initial_map(), label="Aid Map")
 
     submit_btn.click(
         fn=_on_submit,

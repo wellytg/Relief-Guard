@@ -46,7 +46,7 @@ def geocode(location: str) -> dict | None:
         try:
             import pgeocode  # deferred so module is importable even without pgeocode installed at test time
 
-            nomi = pgeocode.Nomicode("US")
+            nomi = pgeocode.Nominatim("US")
             row = nomi.query_postal_code(zip5)
             lat = row["latitude"]
             lon = row["longitude"]

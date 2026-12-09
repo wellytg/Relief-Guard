@@ -234,9 +234,9 @@ class TestScoreIntegration:
         assert any("impersonation" in s for s in result["signals"])
 
     def test_signals_list_empty_for_zero_signals(self):
-        """All signals 0.0 → empty signals list."""
+        """All signals 0.0, no org_verified → empty signals list."""
         cv = _cv(id="nosig1")
-        result = score(cv, org_verified=True)
+        result = score(cv, org_verified=False)
         assert result["signals"] == []
 
     def test_result_id_matches_input_id(self):

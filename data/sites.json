@@ -1,0 +1,74 @@
+[
+  {
+    "id": "shelter_a",
+    "name": "Eastbank Community Shelter",
+    "type": "shelter",
+    "lat": 26.634,
+    "lon": -81.858,
+    "manager_id": "mgr_a",
+    "checkin_minutes_ago": 35,
+    "confirmations": 3,
+    "capacity": 120,
+    "status": "open"
+  },
+  {
+    "id": "shelter_b",
+    "name": "Riverside High School Shelter",
+    "type": "shelter",
+    "lat": 26.645,
+    "lon": -81.884,
+    "manager_id": "mgr_b",
+    "checkin_minutes_ago": 80,
+    "confirmations": 4,
+    "capacity": 200,
+    "status": "open"
+  },
+  {
+    "id": "shelter_c",
+    "name": "Palm Street Church Shelter",
+    "type": "shelter",
+    "lat": 26.606,
+    "lon": -81.893,
+    "manager_id": "mgr_c",
+    "checkin_minutes_ago": 250,
+    "confirmations": 2,
+    "capacity": 80,
+    "status": "open"
+  },
+  {
+    "id": "food_d",
+    "name": "Second Harvest Distribution Point",
+    "type": "food",
+    "lat": 26.598,
+    "lon": -81.872,
+    "manager_id": "mgr_d",
+    "checkin_minutes_ago": 50,
+    "confirmations": 5,
+    "capacity": 500,
+    "status": "open"
+  },
+  {
+    "id": "food_e",
+    "name": "Westgate Community Pantry",
+    "type": "food",
+    "lat": 26.655,
+    "lon": -81.912,
+    "manager_id": "mgr_e",
+    "checkin_minutes_ago": 540,
+    "confirmations": 1,
+    "capacity": 100,
+    "status": "open"
+  },
+  {
+    "id": "food_f",
+    "name": "Central Kitchen Truck Stop",
+    "type": "food",
+    "lat": 26.620,
+    "lon": -81.830,
+    "manager_id": "mgr_f",
+    "checkin_minutes_ago": 95,
+    "confirmations": 3,
+    "capacity": 150,
+    "status": "open"
+  }
+]
