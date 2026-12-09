@@ -161,7 +161,7 @@ Open `http://127.0.0.1:7860` (set `GRADIO_SERVER_PORT=7865` if port `7860` is bu
 ### 4. Run Tests & Verify Granite Connection
 ```bash
 pytest tests/ -v
-# Expected: 265 passed, 10 skipped (live watsonx.ai score-range checks)
+# Expected: 267 passed, 10 skipped (live watsonx.ai score-range checks)
 
 RG_BACKEND=ollama python core/check_granite.py
 python demo_runner.py   # optional CLI walkthrough
