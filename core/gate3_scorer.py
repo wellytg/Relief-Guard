@@ -2,7 +2,7 @@
 import json
 import os
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from core.schema import ConfidenceVector, TrustResult
 
@@ -109,10 +109,155 @@ def _write_audit_log(result: TrustResult) -> None:
         fh.write(json.dumps(record) + "\n")
 
 
+def _build_score_breakdown(
+    cv: ConfidenceVector,
+    org_verified: bool,
+    raw_score: int,
+    final_score: int,
+    hard_floored: bool,
+    red_flags: List[str],
+) -> dict:
+    """Return transparent component-by-component breakdown of the trust score."""
+    components = {
+        "urgency_pressure": round((1 - cv["urgency_pressure"]) * _WEIGHTS["urgency_pressure"], 2),
+        "impersonation": round((1 - cv["impersonation"]) * _WEIGHTS["impersonation"], 2),
+        "geo_implausible": round((1 - cv["geo_implausible"]) * _WEIGHTS["geo_implausible"], 2),
+        "template_match": round((1 - cv["template_match"]) * _WEIGHTS["template_match"], 2),
+        "org_verified": _ORG_VERIFIED_WEIGHT if org_verified else 0,
+    }
+    return {
+        "raw_score": raw_score,
+        "final_score": final_score,
+        "hard_floored": hard_floored,
+        "hard_floor_cap": _HARD_FLOOR_CAP if hard_floored else None,
+        "red_flag_count": len(red_flags),
+        "components": components,
+        "weights": {**_WEIGHTS, "org_verified": _ORG_VERIFIED_WEIGHT},
+        "signals": {
+            "urgency_pressure": cv["urgency_pressure"],
+            "impersonation": cv["impersonation"],
+            "geo_implausible": cv["geo_implausible"],
+            "template_match": cv["template_match"],
+            "org_verified": org_verified,
+        },
+    }
+
+
+def _build_gate2_gate3_checks(
+    cv: ConfidenceVector,
+    org_verified: bool,
+    red_flags: List[str],
+    hard_floored: bool,
+) -> List[dict]:
+    """Build structured check rows for Gate 2 AI assessment and Gate 3 policy floor."""
+    rows: List[dict] = []
+
+    if cv["gate2_error"]:
+        rows.append({
+            "name": "AI Risk Assessment",
+            "status": "WARN",
+            "detail": "AI model unavailable; conservative fail-closed defaults (0.5) applied",
+        })
+    else:
+        elevated = [
+            f"{name} ({cv[name]:.2f})"  # type: ignore[literal-required]
+            for name in ("urgency_pressure", "impersonation", "geo_implausible", "template_match")
+            if cv[name] > _SIGNAL_THRESHOLD  # type: ignore[literal-required]
+        ]
+        severe_ai = (
+            any(
+                cv[s] > _HARD_FLOOR_THRESHOLD  # type: ignore[literal-required]
+                for s in ("impersonation", "geo_implausible", "template_match")
+            )
+            or (not org_verified and cv["urgency_pressure"] > _HARD_FLOOR_THRESHOLD)
+        )
+        if severe_ai:
+            rows.append({
+                "name": "AI Risk Assessment",
+                "status": "FAIL",
+                "detail": f"High AI risk threshold exceeded: {', '.join(elevated)}",
+            })
+        elif elevated:
+            rows.append({
+                "name": "AI Risk Assessment",
+                "status": "WARN",
+                "detail": f"Moderate AI risk signals: {', '.join(elevated)}",
+            })
+        else:
+            rows.append({
+                "name": "AI Risk Assessment",
+                "status": "PASS",
+                "detail": "All AI risk signals within safe thresholds",
+            })
+
+    if hard_floored:
+        reasons: List[str] = []
+        if red_flags:
+            reasons.append(f"{len(red_flags)} code red flag(s)")
+        if not org_verified and cv["urgency_pressure"] > _HARD_FLOOR_THRESHOLD:
+            reasons.append("high urgency on unverified org")
+        for sig in ("impersonation", "geo_implausible", "template_match"):
+            if cv[sig] > _HARD_FLOOR_THRESHOLD:  # type: ignore[literal-required]
+                reasons.append(f"{sig} > {_HARD_FLOOR_THRESHOLD}")
+        rows.append({
+            "name": "Policy Floor",
+            "status": "FAIL",
+            "detail": f"Score capped at {_HARD_FLOOR_CAP} due to {', '.join(reasons) or 'policy rule'}",
+        })
+    else:
+        rows.append({
+            "name": "Policy Floor",
+            "status": "PASS",
+            "detail": "No hard-floor policy cap triggered",
+        })
+
+    return rows
+
+
+def _build_fallback_explanation(
+    cv: ConfidenceVector,
+    org_verified: bool,
+    red_flags: List[str],
+    granite_signals: List[str],
+    final_score: int,
+    hard_floored: bool,
+) -> str:
+    """Build a concise plain-English explanation when Gate 2 did not supply one."""
+    if hard_floored or final_score <= 30:
+        verdict = f"Flagged as high risk / likely scam (score {final_score}/100"
+        verdict += f", capped at {_HARD_FLOOR_CAP})." if hard_floored else ")."
+    elif final_score <= 60:
+        verdict = f"Marked as suspicious (score {final_score}/100) — verify independently."
+    else:
+        verdict = f"Likely legitimate (score {final_score}/100)."
+
+    parts = [verdict]
+    if red_flags:
+        cleaned_flags = [f.replace("(code) ", "") for f in red_flags[:3]]
+        parts.append(f"Code checks flagged: {'; '.join(cleaned_flags)}.")
+    elif org_verified:
+        parts.append("Verified organisation matched on its official domain.")
+    else:
+        parts.append("Organisation is not in the verified registry.")
+
+    if granite_signals:
+        cleaned_ai = [s.replace("(Granite) ", "") for s in granite_signals[:3]]
+        parts.append(f"AI signals noted: {'; '.join(cleaned_ai)}.")
+    elif not cv["gate2_error"]:
+        parts.append("No elevated AI risk signals detected.")
+
+    if cv["gate2_error"]:
+        parts.append("AI model was unavailable, so conservative fallback defaults were used.")
+
+    return " ".join(parts)
+
+
 def score(
     cv: ConfidenceVector,
     org_verified: bool = False,
     red_flags: List[str] | None = None,
+    checks: List[dict] | None = None,
+    live_lookup_note: Optional[str] = None,
 ) -> TrustResult:
     """C5 — main entry point: ConfidenceVector → TrustResult."""
     if red_flags is None:
@@ -141,6 +286,28 @@ def score(
 
     audit_ref = f"audit_{cv['id']}_{final_score}"
 
+    merged_checks = list(checks) if checks else []
+    merged_checks.extend(_build_gate2_gate3_checks(cv, org_verified, red_flags, hard_floored))
+
+    gate2_explanation = (cv.get("explanation") or "").strip()
+    explanation = gate2_explanation or _build_fallback_explanation(
+        cv=cv,
+        org_verified=org_verified,
+        red_flags=red_flags,
+        granite_signals=granite_signals,
+        final_score=final_score,
+        hard_floored=hard_floored,
+    )
+
+    score_breakdown = _build_score_breakdown(
+        cv=cv,
+        org_verified=org_verified,
+        raw_score=raw,
+        final_score=final_score,
+        hard_floored=hard_floored,
+        red_flags=red_flags,
+    )
+
     result: TrustResult = {
         "id": cv["id"],
         "score": final_score,
@@ -149,6 +316,10 @@ def score(
         "recommendation": recommendation,
         "audit_ref": audit_ref,
         "unverified": cv["gate2_error"],
+        "checks": merged_checks,
+        "explanation": explanation,
+        "score_breakdown": score_breakdown,
+        "live_lookup_note": live_lookup_note,
     }
 
     # C3 — audit log

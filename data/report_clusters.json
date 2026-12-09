@@ -1,0 +1,12 @@
+[
+  {"area": "Downtown Fort Myers (33901)", "lat": 26.640, "lon": -81.872, "reports": 18, "scam_reports": 12, "kind": "fake_qr_donation"},
+  {"area": "River District (33901)", "lat": 26.644, "lon": -81.868, "reports": 14, "scam_reports": 9, "kind": "impersonated_food_bank"},
+  {"area": "Edison / Page Field (33907)", "lat": 26.612, "lon": -81.840, "reports": 15, "scam_reports": 11, "kind": "cashapp_impersonation"},
+  {"area": "North Fort Myers (33903)", "lat": 26.662, "lon": -81.900, "reports": 11, "scam_reports": 8, "kind": "new_domain_donation"},
+  {"area": "South Fort Myers (33919)", "lat": 26.585, "lon": -81.860, "reports": 16, "scam_reports": 13, "kind": "fema_payout_phish"},
+  {"area": "Cape Coral Bridge Corridor (33904)", "lat": 26.620, "lon": -81.915, "reports": 9, "scam_reports": 4, "kind": "unverified_aid_request"},
+  {"area": "Dunbar / Palm Beach Blvd (33916)", "lat": 26.650, "lon": -81.835, "reports": 6, "scam_reports": 1, "kind": "verified_need"},
+  {"area": "Tice / East Fort Myers (33905)", "lat": 26.628, "lon": -81.805, "reports": 7, "scam_reports": 2, "kind": "verified_donation"},
+  {"area": "Suncoast / Bayshore (33917)", "lat": 26.676, "lon": -81.855, "reports": 12, "scam_reports": 10, "kind": "cash_qr_scam"},
+  {"area": "Midtown / Cleveland Ave (33901)", "lat": 26.626, "lon": -81.870, "reports": 8, "scam_reports": 3, "kind": "neighborhood_supply_request"}
+]

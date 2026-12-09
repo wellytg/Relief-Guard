@@ -26,15 +26,18 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from pathlib import Path
 from typing import Optional
 
 _DATA_PATH = Path(__file__).parent.parent / "data" / "sites.json"
+_REPORT_CLUSTERS_PATH = Path(__file__).parent.parent / "data" / "report_clusters.json"
 
 _logger = logging.getLogger(__name__)
 
 # In-process mutable store (reset on import)
 _site_store: list[dict] = []
+_live_reports: list[dict] = []
 
 
 def _load_from_disk() -> list[dict]:
@@ -82,6 +85,116 @@ def reset_store() -> None:
     """Reset the in-process store (used in tests)."""
     global _site_store
     _site_store = load_sites()
+    _live_reports.clear()
+
+
+# ---------------------------------------------------------------------------
+# Community report clusters & live scan reports
+# ---------------------------------------------------------------------------
+
+def load_report_clusters(include_live: bool = True) -> list[dict]:
+    """Load report clusters from data/report_clusters.json (plus optional live scans)."""
+    try:
+        clusters = json.loads(_REPORT_CLUSTERS_PATH.read_text(encoding="utf-8"))
+        if not isinstance(clusters, list):
+            clusters = []
+    except Exception:
+        clusters = []
+
+    result = [dict(c) for c in clusters]
+    if include_live and _live_reports:
+        result.extend(dict(r) for r in _live_reports)
+    return result
+
+
+def record_live_report(
+    lat: float,
+    lon: float,
+    score: int,
+    label: str = "Live Resident Scan",
+) -> dict:
+    """Record a live resident scan into the in-session report feed/heatmap."""
+    trust_score = int(score)
+    if trust_score <= 30:
+        kind = "live_flagged_scan"
+    elif trust_score <= 60:
+        kind = "live_suspicious_scan"
+    else:
+        kind = "live_verified_scan"
+
+    entry = {
+        "area": label or "Live Resident Scan",
+        "label": label or "Live Resident Scan",
+        "lat": float(lat),
+        "lon": float(lon),
+        "reports": 1,
+        "scam_reports": 1 if trust_score <= 60 else 0,
+        "trust_score": trust_score,
+        "kind": kind,
+        "live": True,
+    }
+    _live_reports.append(entry)
+    return dict(entry)
+
+
+def clear_live_reports() -> None:
+    """Clear in-session live resident scan reports."""
+    _live_reports.clear()
+
+
+# ---------------------------------------------------------------------------
+# Proximity ranking
+# ---------------------------------------------------------------------------
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in kilometers between two WGS84 coordinates."""
+    earth_radius_km = 6371.0
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    d_phi = math.radians(lat2 - lat1)
+    d_lam = math.radians(lon2 - lon1)
+    a = (
+        math.sin(d_phi / 2.0) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin(d_lam / 2.0) ** 2
+    )
+    return 2.0 * earth_radius_km * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+
+def rank_sites_by_proximity(
+    lat: float,
+    lon: float,
+    sites: list[dict],
+    site_type: str = "all",
+    fresh_only: bool = False,
+) -> list[dict]:
+    """
+    Filter and rank sites by distance_km ascending from (lat, lon).
+
+    Annotates returned site copies with `distance_km` and `freshness`.
+    """
+    normalized_type = (site_type or "all").strip().lower()
+    ranked: list[tuple[float, dict]] = []
+
+    for site in sites:
+        if site.get("lat") is None or site.get("lon") is None:
+            continue
+
+        if normalized_type not in ("", "all"):
+            if (site.get("type") or "").strip().lower() != normalized_type:
+                continue
+
+        site_freshness = freshness(site)
+        if fresh_only and site_freshness != "fresh":
+            continue
+
+        dist_km = _haversine_km(float(lat), float(lon), float(site["lat"]), float(site["lon"]))
+        annotated = dict(site)
+        annotated["freshness"] = site_freshness
+        annotated["distance_km"] = round(dist_km, 2)
+        ranked.append((dist_km, annotated))
+
+    ranked.sort(key=lambda item: item[0])
+    return [item[1] for item in ranked]
 
 
 # ---------------------------------------------------------------------------

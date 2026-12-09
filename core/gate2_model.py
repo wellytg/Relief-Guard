@@ -12,6 +12,7 @@ Backend selection via RG_BACKEND env var:
 
 import hashlib
 import json
+import math
 import os
 import re
 from typing import Optional
@@ -22,6 +23,14 @@ from core.schema import SignalBundle, ConfidenceVector
 # Paths
 # ---------------------------------------------------------------------------
 _CACHE_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "cache", "gate2_cache.json")
+_SITES_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "sites.json")
+
+_SCORE_FIELDS = (
+    "urgency_pressure",
+    "impersonation",
+    "geo_implausible",
+    "template_match",
+)
 
 # ---------------------------------------------------------------------------
 # Backend config
@@ -40,33 +49,77 @@ def _get_model() -> str:
 
 
 # ---------------------------------------------------------------------------
-# B1 — Granite prompt template
+# B1 — Granite prompt template & site context
 # ---------------------------------------------------------------------------
 
-def build_prompt(bundle: SignalBundle) -> str:
+def _load_sites(limit: int = 6) -> list[dict]:
+    """Load up to `limit` nearby verified sites from data/sites.json safely."""
+    try:
+        with open(_SITES_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, list):
+            return []
+        return [s for s in data[:limit] if isinstance(s, dict)]
+    except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError):
+        return []
+
+
+def _format_sites_summary(sites: Optional[list[dict]] = None) -> str:
+    """Format verified shelter/food sites without PII/contact numbers."""
+    site_list = _load_sites() if sites is None else [s for s in sites[:6] if isinstance(s, dict)]
+    if not site_list:
+        return "None available"
+
+    lines: list[str] = []
+    for site in site_list:
+        name = site.get("name") or "Unknown site"
+        site_type = site.get("type") or "site"
+        lat = site.get("lat")
+        lon = site.get("lon")
+        if lat is not None and lon is not None:
+            lines.append(f"- {name} ({site_type}, lat={lat}, lon={lon})")
+        else:
+            lines.append(f"- {name} ({site_type})")
+    return "\n".join(lines)
+
+
+def build_prompt(
+    bundle: SignalBundle,
+    sites: Optional[list[dict]] = None,
+) -> str:
     """Return the Granite prompt string for a given SignalBundle."""
     clean_text = bundle.get("clean_text") or ""
     org_name = bundle.get("org_name") or "None"
     org_verified = bundle.get("org_verified", False)
     redirects_to = bundle.get("redirects_to") or "None"
+    location_hint = bundle.get("location_hint")
+    sites_summary = _format_sites_summary(sites)
+
+    location_line = f"Location hint: {location_hint}\n" if location_hint else ""
 
     return (
-        "You are a trust signal analyser for disaster relief content.\n"
-        "Given a cleaned message (no PII), score the following signals from 0.0 (absent) to 1.0 (strongly present).\n"
-        "If an organisation name is mentioned with an unverified, shortened, or mismatched domain, score impersonation high.\n"
-        "Return JSON only. No explanation.\n"
+        "You are a fraud & trust signal analyser for disaster relief content.\n"
+        "Given a cleaned message (no PII), score four FRAUD RISK signals from 0.0 (no fraud risk) to 1.0 (strong fraud indicator):\n"
+        "- urgency_pressure: 0.0-0.2 for calm/factual updates; >0.7 ONLY for manipulative urgency, artificial deadlines, or 'act now/send money immediately'.\n"
+        "- impersonation: 0.0 when Org domain verified is True; >0.7 when claiming a known org/FEMA with an unverified, shortened, or mismatched domain.\n"
+        "- geo_implausible: 0.0 when consistent with nearby verified sites or disaster area; >0.7 when location claims contradict each other.\n"
+        "- template_match: 0.0-0.2 for normal informational announcements from verified orgs; >0.7 ONLY for scam solicitation templates (fake QR/Zelle/CashApp/gift-card/bank-claim).\n"
+        "Return JSON only with the four float scores and an optional concise \"explanation\" string (1-2 sentences explaining why the message is trustworthy, suspicious, or a likely scam, referencing any domain match/mismatch or nearby verified site).\n"
         "\n"
         f"Message: {clean_text}\n"
         f"Org name mentioned: {org_name}\n"
         f"Org domain verified: {org_verified}\n"
         f"Domain: {redirects_to}\n"
+        f"{location_line}"
+        f"Nearby verified sites:\n{sites_summary}\n"
         "\n"
         "Output format:\n"
         "{\n"
-        '  "urgency_pressure": <float>,\n'
-        '  "impersonation": <float>,\n'
-        '  "geo_implausible": <float>,\n'
-        '  "template_match": <float>\n'
+        '  "urgency_pressure": <float 0.0-1.0>,\n'
+        '  "impersonation": <float 0.0-1.0>,\n'
+        '  "geo_implausible": <float 0.0-1.0>,\n'
+        '  "template_match": <float 0.0-1.0>,\n'
+        '  "explanation": "<optional 1-2 sentence explanation>"\n'
         "}"
     )
 
@@ -76,14 +129,30 @@ def build_prompt(bundle: SignalBundle) -> str:
 # ---------------------------------------------------------------------------
 
 def _cache_key(bundle: SignalBundle) -> str:
-    """sha256(backend + model + redacted_text + domain + org_verified) → hex string used as cache key."""
+    """sha256(v2 + backend + model + redacted_text + domain + org_verified [+ location_hint]) → hex string."""
     backend = _get_backend()
     model = _get_model()
     text = bundle.get("clean_text") or ""
     domain = bundle.get("redirects_to") or ""
     org_verified = str(bundle.get("org_verified", False))
-    raw = f"{backend}\x00{model}\x00{text}\x00{domain}\x00{org_verified}"
+    raw = f"v2\x00{backend}\x00{model}\x00{text}\x00{domain}\x00{org_verified}"
+    location_hint = bundle.get("location_hint") or ""
+    if location_hint:
+        raw = f"{raw}\x00{location_hint}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+def _clamp_score(value: object, default: float = 0.5) -> float:
+    """Convert value to a finite float clamped to [0.0, 1.0]."""
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        num = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
+    if math.isnan(num) or math.isinf(num):
+        return default
+    return max(0.0, min(1.0, num))
 
 
 def _load_cache() -> dict:
@@ -103,17 +172,21 @@ def load_from_cache(item_id: str) -> Optional[ConfidenceVector]:
     """
     cache = _load_cache()
     entry = cache.get(item_id)
-    if entry is None:
+    if not isinstance(entry, dict):
         return None
-    return ConfidenceVector(
+    cv = ConfidenceVector(
         id=item_id,
-        urgency_pressure=float(entry.get("urgency_pressure", 0.5)),
-        impersonation=float(entry.get("impersonation", 0.5)),
-        geo_implausible=float(entry.get("geo_implausible", 0.5)),
-        template_match=float(entry.get("template_match", 0.5)),
+        urgency_pressure=_clamp_score(entry.get("urgency_pressure", 0.5)),
+        impersonation=_clamp_score(entry.get("impersonation", 0.5)),
+        geo_implausible=_clamp_score(entry.get("geo_implausible", 0.5)),
+        template_match=_clamp_score(entry.get("template_match", 0.5)),
         gate2_error=bool(entry.get("gate2_error", False)),
         from_cache=True,
     )
+    explanation = entry.get("explanation")
+    if isinstance(explanation, str) and explanation.strip():
+        cv["explanation"] = explanation.strip()
+    return cv
 
 
 def write_to_cache(cv: ConfidenceVector) -> None:
@@ -123,14 +196,18 @@ def write_to_cache(cv: ConfidenceVector) -> None:
     always be from cache).
     """
     cache = _load_cache()
-    cache[cv["id"]] = {
-        "urgency_pressure": cv["urgency_pressure"],
-        "impersonation": cv["impersonation"],
-        "geo_implausible": cv["geo_implausible"],
-        "template_match": cv["template_match"],
-        "gate2_error": cv["gate2_error"],
+    entry = {
+        "urgency_pressure": _clamp_score(cv.get("urgency_pressure", 0.5)),
+        "impersonation": _clamp_score(cv.get("impersonation", 0.5)),
+        "geo_implausible": _clamp_score(cv.get("geo_implausible", 0.5)),
+        "template_match": _clamp_score(cv.get("template_match", 0.5)),
+        "gate2_error": bool(cv.get("gate2_error", False)),
         "from_cache": True,
     }
+    explanation = cv.get("explanation")
+    if isinstance(explanation, str) and explanation.strip():
+        entry["explanation"] = explanation.strip()
+    cache[cv["id"]] = entry
     os.makedirs(os.path.dirname(_CACHE_PATH), exist_ok=True)
     with open(_CACHE_PATH, "w", encoding="utf-8") as f:
         json.dump(cache, f, indent=2)
@@ -140,14 +217,62 @@ def write_to_cache(cv: ConfidenceVector) -> None:
 # Live backend calls
 # ---------------------------------------------------------------------------
 
+def _strip_code_fences(text: str) -> str:
+    """Remove optional markdown ```json ... ``` wrappers."""
+    stripped = text.strip()
+    fence_match = re.match(r"^```(?:json)?\s*(.*?)\s*```$", stripped, re.DOTALL | re.IGNORECASE)
+    return fence_match.group(1).strip() if fence_match else stripped
+
+
+def _extract_json_dict(text: str) -> dict:
+    """Attempt resilient JSON object extraction from LLM output."""
+    cleaned = _strip_code_fences(text)
+    if not cleaned:
+        return {}
+
+    candidates = [cleaned, re.sub(r",\s*}", "}", cleaned)]
+    decoder = json.JSONDecoder()
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+
+        for idx, ch in enumerate(candidate):
+            if ch != "{":
+                continue
+            try:
+                parsed, _ = decoder.raw_decode(candidate, idx)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                continue
+
+    # Regex fallback for slightly malformed key/value output
+    fallback: dict = {}
+    for field in _SCORE_FIELDS:
+        m = re.search(rf'["\']?{field}["\']?\s*:\s*([-+]?\d*\.?\d+)', cleaned)
+        if m:
+            fallback[field] = m.group(1)
+    exp_match = re.search(r'["\']?explanation["\']?\s*:\s*"((?:[^"\\]|\\.)*)"', cleaned)
+    if exp_match:
+        fallback["explanation"] = bytes(exp_match.group(1), "utf-8").decode("unicode_escape")
+    return fallback
+
+
 def _parse_scores(response_text: str) -> dict:
-    """Parse four float scores from a JSON response string."""
-    try:
-        parsed = json.loads(response_text)
-    except json.JSONDecodeError:
-        match = re.search(r'\{[^{}]+\}', response_text, re.DOTALL)
-        parsed = json.loads(match.group()) if match else {}
-    return parsed
+    """Parse and clamp four float scores (and optional explanation) from response text."""
+    raw = _extract_json_dict(response_text or "")
+    result: dict = {
+        field: _clamp_score(raw.get(field, 0.5))
+        for field in _SCORE_FIELDS
+    }
+    explanation = raw.get("explanation")
+    if isinstance(explanation, str) and explanation.strip():
+        result["explanation"] = explanation.strip()
+    return result
 
 
 def _call_ollama(prompt: str) -> str:
@@ -193,7 +318,7 @@ def _call_watsonx(prompt: str) -> str:
 
     response = model.chat(
         messages=[{"role": "user", "content": prompt}],
-        params={"max_tokens": 150},
+        params={"max_tokens": 220},
     )
     return response["choices"][0]["message"]["content"]
 
@@ -232,13 +357,17 @@ def score(bundle: SignalBundle) -> ConfidenceVector:
 
         cv = ConfidenceVector(
             id=item_id,
-            urgency_pressure=float(parsed.get("urgency_pressure", 0.5)),
-            impersonation=float(parsed.get("impersonation", 0.5)),
-            geo_implausible=float(parsed.get("geo_implausible", 0.5)),
-            template_match=float(parsed.get("template_match", 0.5)),
+            urgency_pressure=_clamp_score(parsed.get("urgency_pressure", 0.5)),
+            impersonation=_clamp_score(parsed.get("impersonation", 0.5)),
+            geo_implausible=_clamp_score(parsed.get("geo_implausible", 0.5)),
+            template_match=_clamp_score(parsed.get("template_match", 0.5)),
             gate2_error=False,
             from_cache=False,
         )
+        explanation = parsed.get("explanation")
+        if isinstance(explanation, str) and explanation.strip():
+            cv["explanation"] = explanation.strip()
+
         cache_entry = dict(cv)
         cache_entry["id"] = cache_id
         write_to_cache(cache_entry)  # type: ignore[arg-type]

@@ -293,3 +293,70 @@ class TestAuditLog:
         assert len(lines) == 2
         ids = [json.loads(l)["id"] for l in lines]
         assert ids == ["line1", "line2"]
+
+
+class TestV2TrustResultInspection:
+    def test_trust_result_includes_checks_explanation_breakdown_and_note(self, tmp_path, monkeypatch):
+        import core.gate3_scorer as _mod
+        monkeypatch.setattr(_mod, "_AUDIT_LOG", tmp_path / "audit_log.jsonl")
+
+        gate1_checks = [
+            {"name": "PII Redaction", "status": "PASS", "detail": "Sanitized"},
+            {"name": "Verified Org Registry", "status": "PASS", "detail": "Matched GHCF"},
+        ]
+        cv = _cv(id="v2_legit", urgency_pressure=0.1, impersonation=0.0, geo_implausible=0.0, template_match=0.1)
+        result = score(
+            cv,
+            org_verified=True,
+            red_flags=[],
+            checks=gate1_checks,
+            live_lookup_note="WHOIS lookup unavailable (timed out or blocked); scored using domain & content rules.",
+        )
+
+        assert result["live_lookup_note"].startswith("WHOIS lookup unavailable")
+        assert isinstance(result["explanation"], str) and len(result["explanation"]) > 0
+        assert "score_breakdown" in result
+        breakdown = result["score_breakdown"]
+        assert breakdown["raw_score"] == result["score"]
+        assert breakdown["final_score"] == result["score"]
+        assert breakdown["hard_floored"] is False
+        assert breakdown["components"]["org_verified"] == 20
+
+        by_name = {row["name"]: row for row in result["checks"]}
+        assert by_name["PII Redaction"]["status"] == "PASS"
+        assert by_name["Verified Org Registry"]["status"] == "PASS"
+        assert by_name["AI Risk Assessment"]["status"] == "PASS"
+        assert by_name["Policy Floor"]["status"] == "PASS"
+        # Input list must not be mutated
+        assert len(gate1_checks) == 2
+
+    def test_gate2_explanation_forwarded_when_present(self, tmp_path, monkeypatch):
+        import core.gate3_scorer as _mod
+        monkeypatch.setattr(_mod, "_AUDIT_LOG", tmp_path / "audit_log.jsonl")
+
+        cv = _cv(id="v2_expl", urgency_pressure=0.5, impersonation=0.4)
+        cv["explanation"] = "Custom Granite explanation: moderate urgency detected."
+        result = score(cv, org_verified=False)
+
+        assert result["explanation"] == "Custom Granite explanation: moderate urgency detected."
+        by_name = {row["name"]: row for row in result["checks"]}
+        assert by_name["AI Risk Assessment"]["status"] == "WARN"
+        assert by_name["Policy Floor"]["status"] == "PASS"
+
+    def test_hard_floor_sets_policy_floor_and_ai_fail_checks(self, tmp_path, monkeypatch):
+        import core.gate3_scorer as _mod
+        monkeypatch.setattr(_mod, "_AUDIT_LOG", tmp_path / "audit_log.jsonl")
+
+        cv = _cv(id="v2_scam", urgency_pressure=0.95, impersonation=0.90)
+        result = score(
+            cv,
+            org_verified=False,
+            red_flags=["(code) personal/untraceable payment method"],
+        )
+
+        assert result["hard_floored"] is True
+        assert result["score"] <= 30
+        by_name = {row["name"]: row for row in result["checks"]}
+        assert by_name["AI Risk Assessment"]["status"] == "FAIL"
+        assert by_name["Policy Floor"]["status"] == "FAIL"
+        assert "personal/untraceable payment method" in result["explanation"]

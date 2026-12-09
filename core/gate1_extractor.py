@@ -10,16 +10,20 @@ Tasks implemented:
   RED FLAGS — computed on raw text before PII strip; any flag caps score at 30
 """
 
+import concurrent.futures
 import json
 import os
 import re
 import datetime
-from typing import Optional
+from typing import List, Optional
 from urllib.parse import urlparse
 
 import tldextract
 
 from core.schema import RawInput, SignalBundle
+
+# Offline PSL extractor so tldextract never hangs or hits the network/filelock in offline/sandbox mode
+_TLD_EXTRACTOR = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
 
 # DEMO_OFFLINE=1 (default) — skip live whois/requests in demo mode
 _DEMO_OFFLINE = os.environ.get("DEMO_OFFLINE", "1") == "1"
@@ -88,40 +92,57 @@ def has_phone(text: str) -> bool:
 # A2 — Domain age + URL redirect tracer
 # ---------------------------------------------------------------------------
 
+_LIVE_LOOKUP_TIMEOUT_SEC = 4.5
+
+
+def _whois_lookup(domain: str) -> Optional[int]:
+    """Perform python-whois lookup and return domain age in days, or None."""
+    import whois  # python-whois
+
+    w = whois.whois(domain)
+    creation = w.creation_date
+    if isinstance(creation, list):
+        creation = creation[0]
+    if creation is None:
+        return None
+    if isinstance(creation, str):
+        creation = datetime.datetime.fromisoformat(creation)
+    if getattr(creation, "tzinfo", None) is not None:
+        creation = creation.replace(tzinfo=None)
+    age = (datetime.datetime.utcnow() - creation).days
+    return max(age, 0)
+
+
 def _get_domain_age_days(domain: str) -> Optional[int]:
     """
-    Return domain age in days via python-whois.
-    Returns None on lookup failure (network error, rate-limit, etc.).
+    Return domain age in days via python-whois with a safe timeout.
+    Returns None on lookup failure (timeout, network error, rate-limit, etc.).
     """
+    executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
     try:
-        import whois  # python-whois
-        w = whois.whois(domain)
-        creation = w.creation_date
-        if isinstance(creation, list):
-            creation = creation[0]
-        if creation is None:
-            return None
-        if isinstance(creation, str):
-            creation = datetime.datetime.fromisoformat(creation)
-        age = (datetime.datetime.utcnow() - creation).days
-        return max(age, 0)
+        future = executor.submit(_whois_lookup, domain)
+        return future.result(timeout=_LIVE_LOOKUP_TIMEOUT_SEC)
     except Exception:
         return None
+    finally:
+        executor.shutdown(wait=False)
 
 
-def _trace_url_redirect(url: str) -> Optional[str]:
+def _trace_url_redirect(url: str, force_live: bool = False) -> Optional[str]:
     """
     Follow URL redirects and return the final destination URL.
-    Returns None on network error or timeout. Skipped in DEMO_OFFLINE mode.
+    Returns None on network error or timeout. Skipped in DEMO_OFFLINE mode unless force_live=True.
     """
-    if _DEMO_OFFLINE:
+    if _DEMO_OFFLINE and not force_live:
         return None
     try:
         import requests as _req
-        response = _req.get(
+        session = _req.Session()
+        session.trust_env = False
+        response = session.get(
             url,
             allow_redirects=True,
-            timeout=5,
+            timeout=4,
             headers={"User-Agent": "ReliefGuard/1.0 (trust-verification)"},
         )
         return response.url
@@ -133,27 +154,34 @@ def analyze_url(
     url: Optional[str],
     fixture_domain_age_days: Optional[int] = None,
     fixture_redirects_to: Optional[str] = None,
+    live_lookup: Optional[bool] = None,
 ) -> tuple[Optional[int], Optional[str]]:
     """
     Return (domain_age_days, redirects_to) for a given URL.
-    In DEMO_OFFLINE mode, returns fixture values if provided; skips live lookups.
-    Both values can be None on failure.
+    In DEMO_OFFLINE mode (unless live_lookup=True), returns fixture values if provided;
+    skips live lookups. Both values can be None on failure.
     """
     if not url:
         return fixture_domain_age_days, fixture_redirects_to
 
-    if _DEMO_OFFLINE:
+    if fixture_domain_age_days is not None or fixture_redirects_to is not None:
+        return fixture_domain_age_days, fixture_redirects_to
+
+    if live_lookup is False or (live_lookup is None and _DEMO_OFFLINE):
         return fixture_domain_age_days, fixture_redirects_to
 
     parsed = urlparse(url)
     hostname = parsed.netloc or parsed.path
     # Strip www. and port
     hostname = hostname.split(":")[0]
-    ext = tldextract.extract(hostname)
+    ext = _TLD_EXTRACTOR(hostname)
     domain = f"{ext.domain}.{ext.suffix}" if ext.suffix else ext.domain
 
     age_days = _get_domain_age_days(domain) if domain else None
-    final_url = _trace_url_redirect(url)
+    if live_lookup and _DEMO_OFFLINE:
+        final_url = _trace_url_redirect(url, force_live=True)
+    else:
+        final_url = _trace_url_redirect(url)
 
     return age_days, final_url
 
@@ -326,6 +354,191 @@ def lookup_org(text: str) -> tuple[Optional[str], bool]:
 # A4 — Assembler: RawInput → SignalBundle
 # ---------------------------------------------------------------------------
 
+def _extract_location_hint(raw_text: str, user_zip: Optional[str]) -> Optional[str]:
+    """Return the first 5-digit US ZIP code in raw_text, or user_zip fallback."""
+    match = re.search(r"\b(\d{5})\b", raw_text)
+    if match:
+        return match.group(1)
+    cleaned_zip = (user_zip or "").strip()
+    return cleaned_zip or None
+
+
+def _build_live_lookup_note(
+    url: Optional[str],
+    live_attempted: bool,
+    has_fixture: bool,
+    domain_age_days: Optional[int],
+    live_redirect: Optional[str],
+) -> Optional[str]:
+    """Return a concise note when live WHOIS/redirect lookup was skipped or failed."""
+    if not url or has_fixture:
+        return None
+    if not live_attempted:
+        if domain_age_days is None:
+            return "Live WHOIS/URL lookup skipped (offline mode); scored using domain & content rules."
+        return None
+    if domain_age_days is None and live_redirect is None:
+        return "WHOIS and URL redirect lookup unavailable (timed out or blocked); scored using domain & content rules."
+    if domain_age_days is None:
+        return "WHOIS lookup unavailable (timed out or blocked); scored using domain & content rules."
+    if live_redirect is None:
+        return "URL redirect trace unavailable (timed out or blocked); domain age verified via WHOIS."
+    return None
+
+
+def _is_shortener(hostname: Optional[str]) -> bool:
+    if not hostname:
+        return False
+    return hostname in _SHORTENER_DOMAINS or any(
+        hostname.endswith("." + s) for s in _SHORTENER_DOMAINS
+    )
+
+
+def _build_gate1_checks(
+    raw_text: str,
+    clean_text: str,
+    url: Optional[str],
+    hostname: Optional[str],
+    redirects_to: Optional[str],
+    domain_age_days: Optional[int],
+    org_name: Optional[str],
+    org_matched: bool,
+    org_verified: bool,
+    live_lookup_note: Optional[str],
+) -> List[dict]:
+    """Build VirusTotal/urlscan-style structured check rows for Gate 1."""
+    checks: List[dict] = []
+
+    # 1. PII Redaction
+    pii_detail = (
+        "Personal emails, phone numbers, and names stripped before AI analysis"
+        if clean_text != raw_text
+        else "Text screened and sanitized before AI analysis"
+    )
+    checks.append({"name": "PII Redaction", "status": "PASS", "detail": pii_detail})
+
+    # 2. Verified Org Registry
+    verified_domain = _get_verified_domain(org_name) if org_name else None
+    if org_matched and org_name:
+        if org_verified:
+            org_detail = f"Matched {org_name} on verified domain ({verified_domain or 'registry token'})"
+            checks.append({"name": "Verified Org Registry", "status": "PASS", "detail": org_detail})
+        else:
+            host_info = f"domain '{hostname}'" if hostname else "no official URL"
+            checks.append({
+                "name": "Verified Org Registry",
+                "status": "FAIL",
+                "detail": f"Known organisation '{org_name}' referenced with {host_info} (expected {verified_domain})",
+            })
+    else:
+        checks.append({
+            "name": "Verified Org Registry",
+            "status": "INFO",
+            "detail": "Unlisted or grassroots organisation (not in verified registry)",
+        })
+
+    # 3. URL & Domain Integrity
+    if not url:
+        checks.append({
+            "name": "URL & Domain Integrity",
+            "status": "INFO",
+            "detail": "No URL provided or detected in message",
+        })
+    elif _is_shortener(hostname):
+        checks.append({
+            "name": "URL & Domain Integrity",
+            "status": "FAIL",
+            "detail": f"Shortened or obfuscated URL detected ({hostname})",
+        })
+    elif not hostname or "." not in hostname:
+        checks.append({
+            "name": "URL & Domain Integrity",
+            "status": "FAIL",
+            "detail": f"Invalid or malformed URL domain ({hostname or url})",
+        })
+    elif domain_age_days is not None and domain_age_days < 30:
+        checks.append({
+            "name": "URL & Domain Integrity",
+            "status": "FAIL",
+            "detail": f"Newly registered domain '{hostname}' ({domain_age_days} days old, < 30 days)",
+        })
+    elif org_name and verified_domain and not _domain_matches(hostname, verified_domain):
+        checks.append({
+            "name": "URL & Domain Integrity",
+            "status": "FAIL",
+            "detail": f"Domain '{hostname}' does not match official domain '{verified_domain}' for {org_name}",
+        })
+    elif org_verified and verified_domain and _domain_matches(hostname, verified_domain):
+        checks.append({
+            "name": "URL & Domain Integrity",
+            "status": "PASS",
+            "detail": f"Official domain verified ({hostname})",
+        })
+    else:
+        checks.append({
+            "name": "URL & Domain Integrity",
+            "status": "WARN",
+            "detail": f"Domain '{hostname}' is not in the verified organisation registry",
+        })
+
+    # 4. Payment & Credential Safety
+    payment_issues: List[str] = []
+    if _PERSONAL_PAYMENT_RE.search(raw_text):
+        payment_issues.append("personal/untraceable payment method")
+    if _PREMIUM_RATE_RE.search(raw_text):
+        payment_issues.append("premium-rate phone number (+1-900)")
+    if _CREDENTIAL_HARVEST_RE.search(raw_text):
+        payment_issues.append("bank/identity credential request")
+    if payment_issues:
+        checks.append({
+            "name": "Payment & Credential Safety",
+            "status": "FAIL",
+            "detail": f"Detected {', '.join(payment_issues)}",
+        })
+    else:
+        checks.append({
+            "name": "Payment & Credential Safety",
+            "status": "PASS",
+            "detail": "No personal payment apps, premium-rate numbers, or credential harvesting detected",
+        })
+
+    # 5. Domain Age & Redirect
+    if not url:
+        checks.append({
+            "name": "Domain Age & Redirect",
+            "status": "INFO",
+            "detail": "No URL to inspect for domain age or redirects",
+        })
+    elif domain_age_days is not None:
+        redir_suffix = f"; resolves to {redirects_to}" if redirects_to else ""
+        if domain_age_days >= 180:
+            checks.append({
+                "name": "Domain Age & Redirect",
+                "status": "PASS",
+                "detail": f"Established domain ({domain_age_days} days old, >= 180 days){redir_suffix}",
+            })
+        elif domain_age_days >= 30:
+            checks.append({
+                "name": "Domain Age & Redirect",
+                "status": "WARN",
+                "detail": f"Moderately new domain ({domain_age_days} days old, 30-179 days){redir_suffix}",
+            })
+        else:
+            checks.append({
+                "name": "Domain Age & Redirect",
+                "status": "FAIL",
+                "detail": f"Newly registered domain ({domain_age_days} days old, < 30 days){redir_suffix}",
+            })
+    else:
+        checks.append({
+            "name": "Domain Age & Redirect",
+            "status": "INFO",
+            "detail": live_lookup_note or "Domain age unavailable; scored using domain & content rules.",
+        })
+
+    return checks
+
+
 def extract(raw: RawInput) -> SignalBundle:
     """
     Gate 1 entry point.
@@ -336,6 +549,8 @@ def extract(raw: RawInput) -> SignalBundle:
     Optional fixture fields in raw (used in DEMO_OFFLINE mode):
       domain_age_days: int   — skip live whois lookup
       redirects_to: str      — skip live URL trace
+      live_lookup: bool      — opt in to live WHOIS + URL redirect check
+      user_zip: str          — fallback location ZIP hint
     """
     try:
         raw_text = raw["text"]
@@ -343,12 +558,35 @@ def extract(raw: RawInput) -> SignalBundle:
         phone_present = has_phone(raw_text)
 
         url = (raw.get("url") or "").strip() or _extract_url_from_text(raw_text)
+        url = url or None
+        url_hostname = _extract_hostname(url)
+
         # Accept fixture overrides for offline / demo mode
         fixture_age = raw.get("domain_age_days")  # type: ignore[misc]
         fixture_redir = raw.get("redirects_to")    # type: ignore[misc]
-        domain_age_days, redirects_to = analyze_url(url, fixture_age, fixture_redir)
+        raw_live = raw.get("live_lookup")
+        has_fixture = fixture_age is not None or fixture_redir is not None
+        live_attempted = bool(url) and not has_fixture and (
+            raw_live is True or (raw_live is None and not _DEMO_OFFLINE)
+        )
+
+        domain_age_days, live_redirect = analyze_url(
+            url,
+            fixture_age,
+            fixture_redir,
+            live_lookup=raw_live,
+        )
+        redirects_to = live_redirect
         if url and not redirects_to:
-            redirects_to = _extract_hostname(url) or url
+            redirects_to = url_hostname or url
+
+        live_lookup_note = _build_live_lookup_note(
+            url=url,
+            live_attempted=live_attempted,
+            has_fixture=has_fixture,
+            domain_age_days=domain_age_days,
+            live_redirect=live_redirect,
+        )
 
         org_name, org_matched = lookup_org(raw_text)
         org_verified = False
@@ -368,6 +606,19 @@ def extract(raw: RawInput) -> SignalBundle:
 
         # Red flags — computed on raw text BEFORE PII strip
         red_flags = compute_red_flags(raw_text, domain_age_days, org_name, org_verified, url)
+        location_hint = _extract_location_hint(raw_text, raw.get("user_zip"))
+        checks = _build_gate1_checks(
+            raw_text=raw_text,
+            clean_text=clean_text,
+            url=url,
+            hostname=url_hostname,
+            redirects_to=redirects_to,
+            domain_age_days=domain_age_days,
+            org_name=org_name,
+            org_matched=org_matched,
+            org_verified=org_verified,
+            live_lookup_note=live_lookup_note,
+        )
 
         return SignalBundle(
             id=raw["id"],
@@ -380,9 +631,14 @@ def extract(raw: RawInput) -> SignalBundle:
             qr_destination=qr_destination,
             gate1_error=False,
             red_flags=red_flags,
+            extracted_url=url,
+            url_hostname=url_hostname,
+            checks=checks,
+            location_hint=location_hint,
+            live_lookup_note=live_lookup_note,
         )
 
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         # Fail-closed: return a safe error bundle — no PII forwarded
         return SignalBundle(
             id=raw.get("id", "unknown"),
@@ -395,4 +651,9 @@ def extract(raw: RawInput) -> SignalBundle:
             qr_destination=None,
             gate1_error=True,
             red_flags=[],
+            extracted_url=None,
+            url_hostname=None,
+            checks=[],
+            location_hint=None,
+            live_lookup_note=None,
         )

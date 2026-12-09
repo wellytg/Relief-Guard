@@ -78,13 +78,5 @@
     "template_match": 0.3,
     "gate2_error": false,
     "from_cache": true
-  },
-  "50adb9eb6bc49aa7fa2f1fa0": {
-    "urgency_pressure": 0.8,
-    "impersonation": 0.9,
-    "geo_implausible": 0.0,
-    "template_match": 0.7,
-    "gate2_error": false,
-    "from_cache": true
   }
 }

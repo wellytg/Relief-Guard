@@ -17,6 +17,10 @@ _UNVERIFIED: TrustResult = {
     "recommendation": "Could not verify — treat with caution.",
     "audit_ref": "audit_error",
     "unverified": True,
+    "checks": [],
+    "explanation": "Could not verify — an internal pipeline error occurred.",
+    "score_breakdown": {},
+    "live_lookup_note": None,
 }
 
 
@@ -26,6 +30,8 @@ def _unverified_result(item_id: str) -> TrustResult:
         **_UNVERIFIED,
         "id": item_id,
         "audit_ref": f"audit_{item_id}_error",
+        "checks": [],
+        "score_breakdown": {},
     }
 
 
@@ -58,6 +64,8 @@ def run(raw: RawInput) -> TrustResult:
             cv,
             org_verified=bundle["org_verified"],
             red_flags=bundle.get("red_flags") or [],
+            checks=bundle.get("checks"),
+            live_lookup_note=bundle.get("live_lookup_note"),
         )
         return result
 

@@ -300,3 +300,110 @@ class TestOrgImpersonationAndEmbeddedUrl:
         bundle = extract(raw)
         assert bundle["org_verified"] is True
         assert bundle["red_flags"] == []
+
+
+class TestV2StructuredChecksAndLiveLookup:
+    @staticmethod
+    def _checks_by_name(bundle: SignalBundle) -> dict[str, dict]:
+        assert "checks" in bundle
+        checks = bundle["checks"]
+        assert isinstance(checks, list) and len(checks) == 5
+        for row in checks:
+            assert set(row.keys()) == {"name", "status", "detail"}
+            assert row["status"] in {"PASS", "WARN", "FAIL", "INFO"}
+            assert isinstance(row["detail"], str) and len(row["detail"]) > 0
+        return {row["name"]: row for row in checks}
+
+    def test_checks_on_legit_message(self):
+        raw: RawInput = {
+            "id": "legit_v2",
+            "text": "Greater Houston Community Foundation Flood Relief Fund distributing aid in 77002.",
+            "url": "https://ghcf.org/flood-relief",
+            "domain_age_days": 3650,
+        }
+        bundle = extract(raw)
+        by_name = self._checks_by_name(bundle)
+        assert by_name["PII Redaction"]["status"] == "PASS"
+        assert by_name["Verified Org Registry"]["status"] == "PASS"
+        assert by_name["URL & Domain Integrity"]["status"] == "PASS"
+        assert by_name["Payment & Credential Safety"]["status"] == "PASS"
+        assert by_name["Domain Age & Redirect"]["status"] == "PASS"
+        assert bundle["extracted_url"] == "https://ghcf.org/flood-relief"
+        assert bundle["url_hostname"] == "ghcf.org"
+        assert bundle["location_hint"] == "77002"
+
+    def test_checks_on_impersonator_message(self):
+        raw: RawInput = {
+            "id": "imp_v2",
+            "text": "URGENT Second Harvest flood aid! Send Zelle to help@evil.com or visit https://secondharvestfl.org.evil.com/give",
+            "url": None,
+            "domain_age_days": 5,
+        }
+        bundle = extract(raw)
+        by_name = self._checks_by_name(bundle)
+        assert by_name["PII Redaction"]["status"] == "PASS"
+        assert by_name["Verified Org Registry"]["status"] == "FAIL"
+        assert by_name["URL & Domain Integrity"]["status"] == "FAIL"
+        assert by_name["Payment & Credential Safety"]["status"] == "FAIL"
+        assert by_name["Domain Age & Redirect"]["status"] == "FAIL"
+
+    def test_checks_on_grassroots_message_and_user_zip_fallback(self):
+        raw: RawInput = {
+            "id": "grassroots_v2",
+            "text": "Maplewood Neighborhood Association requesting bottled water and blankets.",
+            "url": None,
+            "user_zip": "33901",
+        }
+        bundle = extract(raw)
+        by_name = self._checks_by_name(bundle)
+        assert by_name["PII Redaction"]["status"] == "PASS"
+        assert by_name["Verified Org Registry"]["status"] == "INFO"
+        assert by_name["URL & Domain Integrity"]["status"] == "INFO"
+        assert by_name["Payment & Credential Safety"]["status"] == "PASS"
+        assert by_name["Domain Age & Redirect"]["status"] == "INFO"
+        assert bundle["location_hint"] == "33901"
+        assert bundle["extracted_url"] is None
+        assert bundle["url_hostname"] is None
+
+    def test_domain_age_warn_band(self):
+        raw: RawInput = {
+            "id": "warn_age",
+            "text": "Local relief effort at https://local-relief.org/help",
+            "url": "https://local-relief.org/help",
+            "domain_age_days": 90,
+        }
+        bundle = extract(raw)
+        by_name = self._checks_by_name(bundle)
+        assert by_name["Domain Age & Redirect"]["status"] == "WARN"
+
+    @patch("core.gate1_extractor._trace_url_redirect", return_value=None)
+    @patch("core.gate1_extractor._get_domain_age_days", return_value=None)
+    def test_live_lookup_note_populated_when_whois_and_http_fail(self, mock_age, mock_redir):
+        raw: RawInput = {
+            "id": "live_fail",
+            "text": "Check aid at https://example-aid.org/donate",
+            "url": "https://example-aid.org/donate",
+            "live_lookup": True,
+        }
+        bundle = extract(raw)
+        mock_age.assert_called_once()
+        mock_redir.assert_called_once()
+        assert bundle["live_lookup_note"] is not None
+        assert "unavailable" in bundle["live_lookup_note"].lower()
+        by_name = self._checks_by_name(bundle)
+        assert by_name["Domain Age & Redirect"]["status"] == "INFO"
+        assert bundle["live_lookup_note"] in by_name["Domain Age & Redirect"]["detail"]
+
+    @patch("core.gate1_extractor._trace_url_redirect", return_value="https://ghcf.org/flood-relief")
+    @patch("core.gate1_extractor._get_domain_age_days", return_value=None)
+    def test_live_lookup_note_when_only_whois_fails(self, mock_age, mock_redir):
+        raw: RawInput = {
+            "id": "live_whois_fail",
+            "text": "GHCF aid at https://ghcf.org/flood-relief",
+            "url": "https://ghcf.org/flood-relief",
+            "live_lookup": True,
+        }
+        bundle = extract(raw)
+        assert bundle["live_lookup_note"] is not None
+        assert "whois" in bundle["live_lookup_note"].lower()
+        assert bundle["redirects_to"] == "https://ghcf.org/flood-relief"

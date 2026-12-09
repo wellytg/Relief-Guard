@@ -1,28 +1,272 @@
-/* ui/theme.css — ReliefGuard Carbon dark palette + IBM Plex fonts (D10) */
+/* ui/theme.css — ReliefGuard IBM Carbon dark palette + VirusTotal/urlscan Threat Intel UI */
 
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 
 /* ── Carbon dark colour tokens ─────────────────────────────────────────── */
 :root {
-  --rg-bg:        #161616;
-  --rg-panel:     #262626;
-  --rg-border:    #3d3d3d;
-  --rg-text:      #F4F4F4;
-  --rg-muted:     #8d8d8d;
+  --rg-bg:             #161616;
+  --rg-panel:          #262626;
+  --rg-panel-elevated: #2e2e2e;
+  --rg-border:         #3d3d3d;
+  --rg-border-strong:  #525252;
+  --rg-text:           #F4F4F4;
+  --rg-text-secondary: #c6c6c6;
+  --rg-muted:          #8d8d8d;
 
-  --rg-red:       #da1e28;
-  --rg-red-bg:    #2d0709;
-  --rg-amber:     #f1c21b;
-  --rg-amber-bg:  #302408;
-  --rg-green:     #24a148;
-  --rg-green-bg:  #071c0e;
+  --rg-accent:         #0f62fe;
+  --rg-accent-hover:   #0353e9;
+  --rg-blue:           #78a9ff;
+  --rg-blue-bg:        #0b1f3a;
+
+  --rg-red:            #fa4d56;
+  --rg-red-solid:      #da1e28;
+  --rg-red-bg:         #2d0709;
+  --rg-amber:          #f1c21b;
+  --rg-amber-bg:       #302408;
+  --rg-green:          #42be65;
+  --rg-green-solid:    #24a148;
+  --rg-green-bg:       #071c0e;
 }
 
-/* ── Global Gradio overrides ────────────────────────────────────────────── */
+/* ── Global Gradio Carbon Dark Overrides ────────────────────────────────── */
+html, body, .gradio-container, .gradio-container .main, .gradio-container .wrap {
+  background: var(--rg-bg) !important;
+  color: var(--rg-text) !important;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif !important;
+}
+
 .gradio-container {
-  background: #161616 !important;
-  color: #F4F4F4 !important;
-  font-family: 'IBM Plex Sans', system-ui, sans-serif !important;
+  max-width: 1440px !important;
+  margin: 0 auto !important;
+  padding: 12px 18px 24px 18px !important;
+}
+
+.gradio-container h1,
+.gradio-container h2,
+.gradio-container h3,
+.gradio-container h4,
+.gradio-container p,
+.gradio-container span,
+.gradio-container label {
+  color: var(--rg-text);
+}
+
+.gradio-container code,
+.gradio-container pre,
+.rg-mono {
+  font-family: 'IBM Plex Mono', Consolas, monospace !important;
+}
+
+/* Blocks, panels, forms, accordions */
+.gradio-container .block,
+.gradio-container .form,
+.gradio-container .panel,
+.gradio-container .gr-box,
+.gradio-container .gr-panel,
+.gradio-container .accordion {
+  background: var(--rg-panel) !important;
+  border-color: var(--rg-border) !important;
+  color: var(--rg-text) !important;
+  border-radius: 4px !important;
+}
+
+.gradio-container .accordion > button,
+.gradio-container .label-wrap {
+  background: var(--rg-panel) !important;
+  color: var(--rg-text) !important;
+}
+
+.gradio-container [data-testid="block-label"],
+.gradio-container .wrap > label > span,
+.gradio-container label > span {
+  color: var(--rg-text-secondary) !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em;
+}
+
+/* Inputs, textareas, selects, dropdowns */
+.gradio-container input,
+.gradio-container textarea,
+.gradio-container select,
+.gradio-container .wrap-inner,
+.gradio-container .secondary-wrap {
+  background: #1c1c1c !important;
+  color: var(--rg-text) !important;
+  border-color: var(--rg-border) !important;
+  border-radius: 4px !important;
+}
+
+.gradio-container input:focus,
+.gradio-container textarea:focus,
+.gradio-container select:focus {
+  border-color: var(--rg-blue) !important;
+  box-shadow: 0 0 0 1px var(--rg-blue) !important;
+  outline: none !important;
+}
+
+.gradio-container input::placeholder,
+.gradio-container textarea::placeholder {
+  color: var(--rg-muted) !important;
+}
+
+/* Dropdown menu options */
+.gradio-container ul.options,
+.gradio-container ul.options li {
+  background: var(--rg-panel-elevated) !important;
+  color: var(--rg-text) !important;
+  border-color: var(--rg-border) !important;
+}
+
+.gradio-container ul.options li:hover,
+.gradio-container ul.options li.selected {
+  background: #393939 !important;
+}
+
+/* Checkboxes */
+.gradio-container input[type="checkbox"] {
+  accent-color: var(--rg-accent) !important;
+}
+
+/* Tabs */
+.gradio-container .tab-nav {
+  border-bottom: 1px solid var(--rg-border) !important;
+  background: var(--rg-bg) !important;
+  gap: 4px;
+}
+
+.gradio-container .tab-nav button,
+.gradio-container button[role="tab"] {
+  background: var(--rg-panel) !important;
+  color: var(--rg-text-secondary) !important;
+  border: 1px solid var(--rg-border) !important;
+  border-bottom: none !important;
+  border-radius: 4px 4px 0 0 !important;
+  padding: 9px 18px !important;
+  font-weight: 600 !important;
+  font-size: 0.9rem !important;
+}
+
+.gradio-container .tab-nav button.selected,
+.gradio-container button[role="tab"][aria-selected="true"] {
+  background: var(--rg-panel-elevated) !important;
+  color: var(--rg-text) !important;
+  border-top: 2px solid var(--rg-blue) !important;
+}
+
+.gradio-container .tabitem {
+  background: var(--rg-bg) !important;
+  border: none !important;
+  padding: 14px 2px !important;
+}
+
+/* Buttons */
+.gradio-container button.primary {
+  background: var(--rg-accent) !important;
+  border: 1px solid var(--rg-accent) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  border-radius: 4px !important;
+}
+
+.gradio-container button.primary:hover {
+  background: var(--rg-accent-hover) !important;
+}
+
+.gradio-container button.secondary {
+  background: #393939 !important;
+  border: 1px solid var(--rg-border-strong) !important;
+  color: var(--rg-text) !important;
+  font-weight: 500 !important;
+  border-radius: 4px !important;
+}
+
+.gradio-container button.secondary:hover {
+  background: #474747 !important;
+}
+
+.gradio-container button.stop {
+  background: var(--rg-red-bg) !important;
+  border: 1px solid var(--rg-red-solid) !important;
+  color: #ffb3b8 !important;
+  font-weight: 600 !important;
+  border-radius: 4px !important;
+}
+
+.gradio-container button.stop:hover {
+  background: #470a0d !important;
+}
+
+/* DataFrames / Tables */
+.gradio-container table,
+.gradio-container .table-wrap {
+  background: var(--rg-panel) !important;
+  color: var(--rg-text) !important;
+  border-color: var(--rg-border) !important;
+}
+
+.gradio-container thead th {
+  background: #1f1f1f !important;
+  color: var(--rg-text-secondary) !important;
+  border-bottom: 1px solid var(--rg-border-strong) !important;
+  font-size: 0.78rem !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.gradio-container tbody tr {
+  background: var(--rg-panel) !important;
+  border-bottom: 1px solid var(--rg-border) !important;
+}
+
+.gradio-container tbody tr:nth-child(even) {
+  background: #202020 !important;
+}
+
+.gradio-container tbody tr:hover {
+  background: #333333 !important;
+}
+
+.gradio-container tbody td {
+  color: var(--rg-text) !important;
+  border-color: var(--rg-border) !important;
+}
+
+/* ── ReliefGuard Header & Footer ────────────────────────────────────────── */
+.rg-header {
+  background: linear-gradient(90deg, #1f1f1f 0%, #262626 100%);
+  border: 1px solid var(--rg-border);
+  border-left: 4px solid var(--rg-accent);
+  border-radius: 4px;
+  padding: 12px 16px;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rg-header-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--rg-text);
+  margin: 0;
+}
+
+.rg-header-sub {
+  font-size: 0.82rem;
+  color: var(--rg-text-secondary);
+  margin-top: 2px;
+}
+
+.rg-footer {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--rg-border);
+  font-size: 0.75rem;
+  color: var(--rg-muted);
+  text-align: center;
 }
 
 /* ── rg-card — Carbon dark panel ──────────────────────────────────────── */
@@ -35,22 +279,42 @@
   font-family:   'IBM Plex Sans', system-ui, sans-serif;
 }
 
+.rg-section-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--rg-text);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ── Map container ──────────────────────────────────────────────────────── */
+.rg-map-wrap {
+  border: 1px solid var(--rg-border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #1c1c1c;
+}
+
 /* ── Segmented score bar ────────────────────────────────────────────────── */
 .rg-score-bar {
   position:      relative;
   display:       flex;
   width:         100%;
-  height:        20px;
-  border-radius: 10px;
+  height:        18px;
+  border-radius: 9px;
   overflow:      visible;
   gap:           0;
+  margin:        10px 0 6px 0;
 }
 
 /* Left segment — scam (red), rounded left end */
 .rg-score-bar .rg-segment-scam {
   flex:              0 0 30%;
-  background:        var(--rg-red);
-  border-radius:     10px 0 0 10px;
+  background:        var(--rg-red-solid);
+  border-radius:     9px 0 0 9px;
 }
 
 /* Middle segment — suspicious (amber), flat ends */
@@ -63,8 +327,8 @@
 /* Right segment — legit (green), rounded right end */
 .rg-score-bar .rg-segment-legit {
   flex:              0 0 40%;
-  background:        var(--rg-green);
-  border-radius:     0 10px 10px 0;
+  background:        var(--rg-green-solid);
+  border-radius:     0 9px 9px 0;
 }
 
 /* Score pointer — white triangle marker; position via inline left: XX% */
@@ -80,6 +344,12 @@
 }
 
 /* ── Signal chips ───────────────────────────────────────────────────────── */
+.rg-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .rg-chip {
   display:       inline-flex;
   align-items:   center;
@@ -94,8 +364,8 @@
 
 .rg-chip-red {
   background: var(--rg-red-bg);
-  color:      var(--rg-red);
-  border:     1px solid var(--rg-red);
+  color:      #ff8389;
+  border:     1px solid var(--rg-red-solid);
 }
 
 .rg-chip-amber {
@@ -107,5 +377,218 @@
 .rg-chip-green {
   background: var(--rg-green-bg);
   color:      var(--rg-green);
-  border:     1px solid var(--rg-green);
+  border:     1px solid var(--rg-green-solid);
+}
+
+.rg-chip-blue {
+  background: var(--rg-blue-bg);
+  color:      var(--rg-blue);
+  border:     1px solid var(--rg-blue);
+}
+
+/* ── Dark Carbon Alert Banners ──────────────────────────────────────────── */
+.rg-banner {
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--rg-text);
+  border: 1px solid var(--rg-border);
+  border-left-width: 4px;
+}
+
+.rg-banner-warn {
+  background: var(--rg-amber-bg);
+  border-color: #6e5610;
+  border-left-color: var(--rg-amber);
+  color: #fde68a;
+}
+
+.rg-banner-green {
+  background: var(--rg-green-bg);
+  border-color: #19592b;
+  border-left-color: var(--rg-green-solid);
+  color: #a7f0ba;
+}
+
+.rg-banner-red {
+  background: var(--rg-red-bg);
+  border-color: #750e13;
+  border-left-color: var(--rg-red-solid);
+  color: #ffd7d9;
+}
+
+.rg-banner-info {
+  background: var(--rg-blue-bg);
+  border-color: #1c3f73;
+  border-left-color: var(--rg-blue);
+  color: #d0e2ff;
+}
+
+/* ── Check Matrix Table (VirusTotal / urlscan style) ────────────────────── */
+.rg-check-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  background: #1c1c1c;
+  border: 1px solid var(--rg-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.rg-check-table th {
+  text-align: left;
+  padding: 8px 10px;
+  background: #202020;
+  color: var(--rg-text-secondary);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--rg-border);
+}
+
+.rg-check-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #2f2f2f;
+  vertical-align: top;
+  color: var(--rg-text);
+}
+
+.rg-check-table tr:last-child td {
+  border-bottom: none;
+}
+
+.rg-check-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.rg-check-pass {
+  background: var(--rg-green-bg);
+  color: var(--rg-green);
+  border: 1px solid var(--rg-green-solid);
+}
+
+.rg-check-warn {
+  background: var(--rg-amber-bg);
+  color: var(--rg-amber);
+  border: 1px solid var(--rg-amber);
+}
+
+.rg-check-fail {
+  background: var(--rg-red-bg);
+  color: #ff8389;
+  border: 1px solid var(--rg-red-solid);
+}
+
+.rg-check-info {
+  background: var(--rg-blue-bg);
+  color: var(--rg-blue);
+  border: 1px solid var(--rg-blue);
+}
+
+/* ── Proximity Aid Site Cards ───────────────────────────────────────────── */
+.rg-site-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.rg-site-card {
+  background: #1c1c1c;
+  border: 1px solid var(--rg-border);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.rg-site-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.rg-site-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--rg-text);
+}
+
+.rg-site-meta {
+  font-size: 0.76rem;
+  color: var(--rg-text-secondary);
+  line-height: 1.45;
+}
+
+.rg-freshness-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rg-freshness-fresh {
+  background: var(--rg-green-bg);
+  color: var(--rg-green);
+  border: 1px solid var(--rg-green-solid);
+}
+
+.rg-freshness-ageing {
+  background: var(--rg-amber-bg);
+  color: var(--rg-amber);
+  border: 1px solid var(--rg-amber);
+}
+
+.rg-freshness-stale {
+  background: #262626;
+  color: #a8a8a8;
+  border: 1px solid #525252;
+}
+
+/* ── Coordinator KPI Bar & Claim Inspector ──────────────────────────────── */
+.rg-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: 10px;
+  margin: 8px 0 12px 0;
+}
+
+.rg-kpi-card {
+  background: var(--rg-panel);
+  border: 1px solid var(--rg-border);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.rg-kpi-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--rg-muted);
+}
+
+.rg-kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin-top: 2px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.rg-inspector {
+  background: var(--rg-panel);
+  border: 1px solid var(--rg-border);
+  border-radius: 4px;
+  padding: 14px;
 }
