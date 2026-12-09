@@ -23,6 +23,7 @@ _ZONE_DEFAULTS: dict[str, tuple[str, float, float, str]] = {
     "lee_fl": ("33901", 26.6250, -81.8700, "Lee County, FL"),
     "harris_tx": ("77002", 29.7604, -95.3698, "Harris County, TX"),
     "buncombe_nc": ("28801", 35.5951, -82.5515, "Buncombe County, NC"),
+    "oklahoma_ok": ("73102", 35.4676, -97.5164, "Oklahoma City, OK"),
     "all": ("33901", 26.6250, -81.8700, "Lee County, FL (All Flood Zones)"),
     "none": ("33901", 26.6250, -81.8700, "Local Area Only"),
 }
@@ -138,6 +139,8 @@ def _auto_match_zone(zip_code: str, current_zone: str) -> str:
         return "harris_tx"
     if z.startswith(("287", "288")):
         return "buncombe_nc"
+    if z.startswith(("73", "74")):
+        return "oklahoma_ok"
     return "none"
 
 
@@ -676,6 +679,12 @@ def _build_map_and_panels(
         flood_zones = _load_zone_features(flood_zone_key)
         clusters = load_report_clusters(include_live=True)
         alert_geometries = weather_advisory.get("alert_geometries") or []
+        # Keep sidebar focused on local-region sites (<= 150 mi) when any exist
+        regional_sites = [
+            s for s in ranked_sites
+            if isinstance(s.get("distance_mi"), (int, float)) and float(s["distance_mi"]) <= 150.0
+        ]
+        display_sites = regional_sites if regional_sites else ranked_sites
         center = (
             [float(claim_pin["lat"]), float(claim_pin["lon"])]
             if claim_pin and claim_pin.get("lat") is not None and claim_pin.get("lon") is not None
@@ -683,7 +692,7 @@ def _build_map_and_panels(
         )
         user_pin = {"lat": lat, "lon": lon, "label": f"Searched: {loc_label}"}
         map_html = build_aid_and_risk_map(
-            sites=ranked_sites,
+            sites=display_sites,
             flood_zones=flood_zones,
             report_clusters=clusters,
             claim_pin=claim_pin,
@@ -694,12 +703,12 @@ def _build_map_and_panels(
             user_pin=user_pin,
         )
     except Exception:
-        ranked_sites = []
+        display_sites = []
         all_ranked = []
         map_html = ""
 
     triage_html = _render_zip_triage_strip(zip_code, loc_label, lat, lon, all_ranked, weather_advisory)
-    nearby_html = _render_nearby_sites_html(ranked_sites, loc_label)
+    nearby_html = _render_nearby_sites_html(display_sites, loc_label)
     weather_html = str(weather_advisory.get("summary_html") or "")
     return triage_html, map_html, nearby_html, weather_html
 
@@ -878,6 +887,7 @@ def build() -> None:
                 ("Lee County, FL (Ian)", "lee_fl"),
                 ("Harris County, TX (Harvey)", "harris_tx"),
                 ("Buncombe County, NC (Helene)", "buncombe_nc"),
+                ("Oklahoma (OKC / Moore / Tulsa)", "oklahoma_ok"),
                 ("All Flood Zones", "all"),
                 ("None (Outside Demo Zones)", "none"),
             ],

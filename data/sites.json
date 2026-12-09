@@ -82,5 +82,61 @@
     "confirmations": 3,
     "capacity": 150,
     "status": "open"
+  },
+  {
+    "id": "ok_shelter_a",
+    "name": "Metro Relief Shelter (OKC)",
+    "type": "shelter",
+    "address": "1001 N Broadway Ave, Oklahoma City, OK 73102",
+    "phone": "(405) 555-0131",
+    "lat": 35.4676,
+    "lon": -97.5164,
+    "manager_id": "mgr_ok_a",
+    "checkin_minutes_ago": 40,
+    "confirmations": 4,
+    "capacity": 250,
+    "status": "open"
+  },
+  {
+    "id": "ok_food_b",
+    "name": "Central Oklahoma Food Hub",
+    "type": "food",
+    "address": "3355 S Purdue Ave, Oklahoma City, OK 73179",
+    "phone": "(405) 555-0148",
+    "lat": 35.4320,
+    "lon": -97.6020,
+    "manager_id": "mgr_ok_b",
+    "checkin_minutes_ago": 65,
+    "confirmations": 6,
+    "capacity": 600,
+    "status": "open"
+  },
+  {
+    "id": "ok_shelter_c",
+    "name": "Moore Community Storm Shelter",
+    "type": "shelter",
+    "address": "700 S Broadway St, Moore, OK 73160",
+    "phone": "(405) 555-0172",
+    "lat": 35.3395,
+    "lon": -97.4867,
+    "manager_id": "mgr_ok_c",
+    "checkin_minutes_ago": 210,
+    "confirmations": 2,
+    "capacity": 140,
+    "status": "open"
+  },
+  {
+    "id": "ok_food_d",
+    "name": "Tulsa Riverfront Aid Pantry",
+    "type": "food",
+    "address": "415 S Boston Ave, Tulsa, OK 74103",
+    "phone": "(918) 555-0184",
+    "lat": 36.1540,
+    "lon": -95.9928,
+    "manager_id": "mgr_ok_d",
+    "checkin_minutes_ago": 85,
+    "confirmations": 3,
+    "capacity": 300,
+    "status": "open"
   }
 ]

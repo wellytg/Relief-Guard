@@ -8,5 +8,8 @@
   {"area": "Dunbar / Palm Beach Blvd (33916)", "lat": 26.650, "lon": -81.835, "reports": 6, "scam_reports": 1, "kind": "verified_need"},
   {"area": "Tice / East Fort Myers (33905)", "lat": 26.628, "lon": -81.805, "reports": 7, "scam_reports": 2, "kind": "verified_donation"},
   {"area": "Suncoast / Bayshore (33917)", "lat": 26.676, "lon": -81.855, "reports": 12, "scam_reports": 10, "kind": "cash_qr_scam"},
-  {"area": "Midtown / Cleveland Ave (33901)", "lat": 26.626, "lon": -81.870, "reports": 8, "scam_reports": 3, "kind": "neighborhood_supply_request"}
+  {"area": "Midtown / Cleveland Ave (33901)", "lat": 26.626, "lon": -81.870, "reports": 8, "scam_reports": 3, "kind": "neighborhood_supply_request"},
+  {"area": "Downtown OKC / Bricktown (73102)", "lat": 35.4676, "lon": -97.5164, "reports": 13, "scam_reports": 8, "kind": "fake_storm_relief_link"},
+  {"area": "Moore / South OKC (73160)", "lat": 35.3395, "lon": -97.4867, "reports": 11, "scam_reports": 7, "kind": "cashapp_impersonation"},
+  {"area": "Downtown Tulsa / Riverfront (74103)", "lat": 36.1540, "lon": -95.9928, "reports": 9, "scam_reports": 5, "kind": "unverified_supply_drive"}
 ]

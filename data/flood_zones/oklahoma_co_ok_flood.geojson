@@ -1,0 +1,71 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-97.60, 35.43],
+            [-97.42, 35.43],
+            [-97.42, 35.49],
+            [-97.60, 35.49],
+            [-97.60, 35.43]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "AE",
+        "county": "Oklahoma County",
+        "state": "OK",
+        "event": "North Canadian River Flood Corridor",
+        "description": "Illustrative flood zone (not FEMA data) — Oklahoma City / North Canadian River corridor."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-97.58, 35.22],
+            [-97.38, 35.22],
+            [-97.38, 35.34],
+            [-97.58, 35.34],
+            [-97.58, 35.22]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "AE",
+        "county": "Cleveland County",
+        "state": "OK",
+        "event": "Canadian River / Moore-Norman Corridor",
+        "description": "Illustrative flood zone (not FEMA data) — Moore, Norman, and Canadian River basin flash-flood corridor."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-96.12, 36.11],
+            [-95.92, 36.11],
+            [-95.92, 36.19],
+            [-96.12, 36.19],
+            [-96.12, 36.11]
+          ]
+        ]
+      },
+      "properties": {
+        "zone": "AE",
+        "county": "Tulsa County",
+        "state": "OK",
+        "event": "Arkansas River / Tulsa Corridor",
+        "description": "Illustrative flood zone (not FEMA data) — Arkansas River floodplain through Sand Springs and Tulsa."
+      }
+    }
+  ]
+}

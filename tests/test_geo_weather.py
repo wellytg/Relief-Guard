@@ -239,16 +239,27 @@ class TestZipFirstTriage:
         assert _auto_match_zone("33901", "harris_tx") == "lee_fl"
         assert _auto_match_zone("77002", "lee_fl") == "harris_tx"
         assert _auto_match_zone("28801", "lee_fl") == "buncombe_nc"
+        assert _auto_match_zone("73102", "lee_fl") == "oklahoma_ok"
+        assert _auto_match_zone("74103", "lee_fl") == "oklahoma_ok"
         assert _auto_match_zone("10001", "lee_fl") == "none"
+
+        ok_zones = load_flood_zones("oklahoma_ok")
+        assert len(ok_zones) == 3
 
         with patch("ui.weather_feed.requests.get", side_effect=requests.exceptions.ConnectionError("offline")):
             zone_local, triage_local, _, nearby_local, _ = _on_zip_search("33901", "lee_fl", "All", False)
+            zone_ok, triage_ok, _, nearby_ok, _ = _on_zip_search("73102", "lee_fl", "All", False)
             zone_remote, triage_remote, _, _, _ = _on_zip_search("77002", "lee_fl", "All", False)
 
         assert zone_local == "lee_fl"
         assert "Nearest Open Shelter" in triage_local
         assert "https://www.google.com/maps/dir/?api=1&destination=" in triage_local
         assert " mi" in nearby_local
+
+        assert zone_ok == "oklahoma_ok"
+        assert "Metro Relief Shelter (OKC)" in triage_ok
+        assert "Central Oklahoma Food Hub" in nearby_ok
+        assert "Eastbank Community Shelter" not in nearby_ok
 
         assert zone_remote == "harris_tx"
         assert "Out-of-Area Safety Net" in triage_remote

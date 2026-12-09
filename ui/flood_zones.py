@@ -32,6 +32,7 @@ _FILE_MAP: dict[str, Path] = {
     "harris_tx":   _DATA_DIR / "harris_co_tx_harvey.geojson",
     "lee_fl":      _DATA_DIR / "lee_co_fl_ian.geojson",
     "buncombe_nc": _DATA_DIR / "buncombe_co_nc_helene.geojson",
+    "oklahoma_ok": _DATA_DIR / "oklahoma_co_ok_flood.geojson",
 }
 
 
