@@ -257,3 +257,46 @@ class TestAllFixtures:
         raw: RawInput = {"id": "coord_001", "text": item["text"], "url": item.get("url")}
         bundle = extract(raw)
         assert bundle["phone_present"] is True
+
+
+class TestOrgImpersonationAndEmbeddedUrl:
+    def test_embedded_short_url_with_org_name_is_not_verified(self):
+        raw: RawInput = {
+            "id": "live_impostor_1",
+            "text": "Urgent second harvest requires supplies of 500 paper plates, donate with link below\nhttps://bytli/lo",
+            "url": None,
+        }
+        bundle = extract(raw)
+        assert bundle["org_verified"] is False
+        assert bundle["redirects_to"] == "bytli"
+        assert any("unverified domain" in f for f in bundle["red_flags"])
+        assert any("malformed URL domain" in f or "shortened" in f for f in bundle["red_flags"])
+
+    def test_org_mention_without_url_or_token_not_verified(self):
+        raw: RawInput = {
+            "id": "live_impostor_2",
+            "text": "Urgent second harvest needs donations today!",
+            "url": None,
+        }
+        bundle = extract(raw)
+        assert bundle["org_verified"] is False
+
+    def test_lookalike_subdomain_spoof_rejected(self):
+        raw: RawInput = {
+            "id": "live_impostor_3",
+            "text": "Second Harvest emergency relief fund",
+            "url": "https://secondharvestfl.org.evil.com/donate",
+        }
+        bundle = extract(raw)
+        assert bundle["org_verified"] is False
+        assert any("unverified domain" in f for f in bundle["red_flags"])
+
+    def test_embedded_official_url_verifies_org(self):
+        raw: RawInput = {
+            "id": "live_legit_embedded",
+            "text": "Second Harvest Food Bank distributing meals at https://www.secondharvestfl.org/disaster-relief",
+            "url": None,
+        }
+        bundle = extract(raw)
+        assert bundle["org_verified"] is True
+        assert bundle["red_flags"] == []

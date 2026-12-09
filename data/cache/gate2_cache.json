@@ -79,19 +79,11 @@
     "gate2_error": false,
     "from_cache": true
   },
-  "live_5fa1943d4108": {
+  "50adb9eb6bc49aa7fa2f1fa0": {
     "urgency_pressure": 0.8,
-    "impersonation": 0.2,
-    "geo_implausible": 0.1,
+    "impersonation": 0.9,
+    "geo_implausible": 0.0,
     "template_match": 0.7,
-    "gate2_error": false,
-    "from_cache": true
-  },
-  "live_ab1b9069f525": {
-    "urgency_pressure": 0.7,
-    "impersonation": 0.1,
-    "geo_implausible": 0.2,
-    "template_match": 0.5,
     "gate2_error": false,
     "from_cache": true
   }

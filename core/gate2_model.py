@@ -47,15 +47,18 @@ def build_prompt(bundle: SignalBundle) -> str:
     """Return the Granite prompt string for a given SignalBundle."""
     clean_text = bundle.get("clean_text") or ""
     org_name = bundle.get("org_name") or "None"
+    org_verified = bundle.get("org_verified", False)
     redirects_to = bundle.get("redirects_to") or "None"
 
     return (
         "You are a trust signal analyser for disaster relief content.\n"
         "Given a cleaned message (no PII), score the following signals from 0.0 (absent) to 1.0 (strongly present).\n"
+        "If an organisation name is mentioned with an unverified, shortened, or mismatched domain, score impersonation high.\n"
         "Return JSON only. No explanation.\n"
         "\n"
         f"Message: {clean_text}\n"
         f"Org name mentioned: {org_name}\n"
+        f"Org domain verified: {org_verified}\n"
         f"Domain: {redirects_to}\n"
         "\n"
         "Output format:\n"
@@ -73,11 +76,13 @@ def build_prompt(bundle: SignalBundle) -> str:
 # ---------------------------------------------------------------------------
 
 def _cache_key(bundle: SignalBundle) -> str:
-    """sha256(backend + model + redacted_text) → hex string used as cache key."""
+    """sha256(backend + model + redacted_text + domain + org_verified) → hex string used as cache key."""
     backend = _get_backend()
     model = _get_model()
     text = bundle.get("clean_text") or ""
-    raw = f"{backend}\x00{model}\x00{text}"
+    domain = bundle.get("redirects_to") or ""
+    org_verified = str(bundle.get("org_verified", False))
+    raw = f"{backend}\x00{model}\x00{text}\x00{domain}\x00{org_verified}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
@@ -156,7 +161,9 @@ def _call_ollama(prompt: str) -> str:
         "stream": False,
         "options": {"temperature": 0},
     }
-    resp = _req.post(_OLLAMA_URL, json=payload, timeout=30)
+    session = _req.Session()
+    session.trust_env = False  # Never route local 127.0.0.1 Ollama calls through HTTP proxy
+    resp = session.post(_OLLAMA_URL, json=payload, timeout=30)
     resp.raise_for_status()
     data = resp.json()
     return data["message"]["content"]
@@ -198,15 +205,17 @@ def _call_watsonx(prompt: str) -> str:
 def score(bundle: SignalBundle) -> ConfidenceVector:
     """
     Gate 2 entry point: SignalBundle → ConfidenceVector.
-    1. Try cache (load_from_cache by item_id).
+    1. Try cache (by item_id for fixtures, or full bundle hash for live_* inputs).
     2. On miss: call configured backend, write to cache, return result.
     3. On any exception: return error ConfidenceVector (all 0.5, gate2_error=True).
     """
     item_id = bundle["id"]
+    cache_id = _cache_key(bundle) if item_id.startswith("live_") else item_id
 
-    # 1. Cache hit (by stable item id — demo items reuse this)
-    cached = load_from_cache(item_id)
+    # 1. Cache hit
+    cached = load_from_cache(cache_id)
     if cached is not None:
+        cached["id"] = item_id
         return cached
 
     # 2. Live call
@@ -230,7 +239,9 @@ def score(bundle: SignalBundle) -> ConfidenceVector:
             gate2_error=False,
             from_cache=False,
         )
-        write_to_cache(cv)
+        cache_entry = dict(cv)
+        cache_entry["id"] = cache_id
+        write_to_cache(cache_entry)  # type: ignore[arg-type]
         return cv
 
     except Exception:  # noqa: BLE001

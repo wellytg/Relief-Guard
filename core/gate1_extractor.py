@@ -179,6 +179,53 @@ _CREDENTIAL_HARVEST_RE = re.compile(
     re.IGNORECASE,
 )
 
+# URL extraction & shortener / domain validation helpers
+_URL_IN_TEXT_RE = re.compile(
+    r"(?<![@\w])("
+    r"https?://[^\s<>\"']+|"
+    r"www\.[^\s<>\"']+|"
+    r"(?:[a-z0-9-]+\.)+(?:org|com|net|info|gov|edu|io|co|ly|me|us|biz|xyz|cc|gg)(?:/[^\s<>\"']*)?"
+    r")",
+    re.IGNORECASE,
+)
+
+_SHORTENER_DOMAINS = {
+    "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd",
+    "buff.ly", "cutt.ly", "rb.gy", "shorturl.at", "tiny.cc",
+    "rebrand.ly", "byt.li", "bytli",
+}
+
+
+def _extract_url_from_text(text: str) -> Optional[str]:
+    """Extract the first explicit URL or domain link from raw text."""
+    match = _URL_IN_TEXT_RE.search(text)
+    if not match:
+        return None
+    candidate = match.group(1).rstrip(".,);!?\"'")
+    if not candidate.lower().startswith(("http://", "https://")):
+        candidate = "https://" + candidate
+    return candidate
+
+
+def _extract_hostname(url: Optional[str]) -> Optional[str]:
+    """Return normalized lowercase hostname (without www. or port) from a URL."""
+    if not url:
+        return None
+    target = url.strip()
+    if not target.lower().startswith(("http://", "https://")):
+        target = "https://" + target
+    parsed = urlparse(target)
+    hostname = (parsed.netloc or parsed.path.split("/")[0]).split(":")[0].lower()
+    if hostname.startswith("www."):
+        hostname = hostname[4:]
+    return hostname or None
+
+
+def _domain_matches(hostname: str, verified_domain: str) -> bool:
+    """Return True if hostname exactly matches or is a subdomain of verified_domain."""
+    vd = verified_domain.lower().lstrip("www.")
+    return hostname == vd or hostname.endswith("." + vd)
+
 
 def compute_red_flags(
     raw_text: str,
@@ -210,14 +257,20 @@ def compute_red_flags(
     if domain_age_days is not None and domain_age_days < 30:
         flags.append(f"(code) new domain ({domain_age_days} days old)")
 
-    # 5. Verified org name but URL is not their verified domain
-    if org_verified and org_name and url:
+    hostname = _extract_hostname(url)
+
+    # 5. Shortened / obfuscated or malformed URL domain
+    if hostname:
+        if hostname in _SHORTENER_DOMAINS or any(hostname.endswith("." + s) for s in _SHORTENER_DOMAINS):
+            flags.append(f"(code) shortened or obfuscated URL ({hostname})")
+        elif "." not in hostname:
+            flags.append(f"(code) invalid or malformed URL domain ({hostname})")
+
+    # 6. Known org name mentioned with an unverified / mismatched domain
+    if org_name and hostname:
         verified_domain = _get_verified_domain(org_name)
-        if verified_domain:
-            parsed = urlparse(url)
-            hostname = parsed.netloc.lower().lstrip("www.")
-            if verified_domain not in hostname:
-                flags.append(f"(code) {org_name} name used with unverified domain")
+        if verified_domain and not _domain_matches(hostname, verified_domain):
+            flags.append(f"(code) {org_name} name used with unverified domain ({hostname})")
 
     return flags
 
@@ -229,6 +282,15 @@ def _get_verified_domain(org_name: str) -> Optional[str]:
         if any(c.lower() == org_name.lower() for c in candidates):
             return org.get("domain")
     return None
+
+
+def _has_verified_token(text: str, org_name: str) -> bool:
+    """Return True if text explicitly includes the registered verified_token for org_name."""
+    for org in _VERIFIED_ORGS:
+        if org["name"].lower() == org_name.lower():
+            token = org.get("verified_token")
+            return bool(token and token.lower() in text.lower())
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -280,13 +342,24 @@ def extract(raw: RawInput) -> SignalBundle:
         clean_text = strip_pii(raw_text)
         phone_present = has_phone(raw_text)
 
-        url = raw.get("url")
+        url = (raw.get("url") or "").strip() or _extract_url_from_text(raw_text)
         # Accept fixture overrides for offline / demo mode
         fixture_age = raw.get("domain_age_days")  # type: ignore[misc]
         fixture_redir = raw.get("redirects_to")    # type: ignore[misc]
         domain_age_days, redirects_to = analyze_url(url, fixture_age, fixture_redir)
+        if url and not redirects_to:
+            redirects_to = _extract_hostname(url) or url
 
-        org_name, org_verified = lookup_org(raw_text)
+        org_name, org_matched = lookup_org(raw_text)
+        org_verified = False
+        if org_matched and org_name:
+            verified_domain = _get_verified_domain(org_name)
+            check_url = redirects_to or url
+            hostname = _extract_hostname(check_url)
+            if verified_domain and hostname and _domain_matches(hostname, verified_domain):
+                org_verified = True
+            elif _has_verified_token(raw_text, org_name):
+                org_verified = True
 
         # QR destination: heuristic — look for a URL after "qr" keyword
         qr_destination: Optional[str] = None

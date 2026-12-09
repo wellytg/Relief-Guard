@@ -80,7 +80,7 @@ def _find_nearest_site(lat: float, lon: float, need_type: str, sites: list) -> d
 
 def _guess_need_type(text: str) -> str:
     text_lower = text.lower()
-    if any(w in text_lower for w in ("food", "meal", "nutrition", "pantry", "kitchen", "hunger")):
+    if any(w in text_lower for w in ("food", "meal", "nutrition", "pantry", "kitchen", "hunger", "harvest", "plate", "grocer", "water")):
         return "food"
     return "shelter"
 
@@ -272,11 +272,13 @@ def _on_submit(text: str, url: str) -> tuple:
             except Exception:
                 pass
 
-    if lat is not None and status in ("SCAM", "SUSPICIOUS") and _MAP_AVAILABLE:
+    if status in ("SCAM", "SUSPICIOUS") and _MAP_AVAILABLE:
         need_type = _guess_need_type(text)
+        search_lat = lat if lat is not None else 26.625
+        search_lon = lon if lon is not None else -81.870
         try:
             sites = load_sites()
-            nearest_site = _find_nearest_site(lat, lon, need_type, sites)
+            nearest_site = _find_nearest_site(search_lat, search_lon, need_type, sites)
         except Exception:
             pass
 
