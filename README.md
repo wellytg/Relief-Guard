@@ -23,6 +23,32 @@
   <img src="assets/hero-map.webp" width="420" alt="Illustration: a verified aid map with alert zones, verified shelters and a trust score" />
 </p>
 
+## Submission
+
+| | |
+|---|---|
+| **Live app** | https://relief-guard-app.2i526jq0pirj.us-south.codeengine.appdomain.cloud/ |
+| **Deck (PDF)** | [docs/deck/ReliefGuard_Deck.pdf](docs/deck/ReliefGuard_Deck.pdf) |
+| **Demo video** | Coming soon |
+
+## See it in action
+
+| Verified help near ZIP 33901 | Coordinator feed |
+|---|---|
+| ![Aid map of Fort Myers for ZIP 33901: illustrative flood and wind zones, verified shelters and food sites coloured by how recently they were checked, and a community report heatmap](docs/images/map_zip_33901.png) | ![Coordinator view: counts of flagged, suspicious and legitimate messages, the threat inbox, a claim inspector showing a scam scored 30 out of 100, and scanned claims on the map](docs/images/coordinator_feed.png) |
+| *The aid map for ZIP 33901. Green sites were checked in the last 2 hours.* | *Coordinators see every scanned message, its score and its place on the map.* |
+
+| A scam message | A verified organisation |
+|---|---|
+| ![Scam verdict: a red banner says don't reply or pay and names the nearest verified shelter, then the result card shows SCAM, score 30 out of 100](docs/images/verdict_scam.png) | ![Legitimate verdict: a green banner says the message matches a verified organisation and names the nearest verified shelter, then the result card shows LIKELY LEGITIMATE, score 100 out of 100](docs/images/verdict_legit.png) |
+| *A scam scores 30. The verified help is shown first.* | *A verified organisation scores 100, with the same help in the same place.* |
+
+![IBM Bob in VS Code with the ReliefGuard orchestration guide open: build order in waves, with each task checked off in CHECKPOINT.md](docs/images/ibm_bob_plan.png)
+
+*IBM Bob planned the build. This is the orchestration guide it worked from.*
+
+*All data in these images is simulated. Phone numbers are fictional 555 numbers.*
+
 ## Submission overview
 
 - **Challenge:** IBM SkillsBuild AI Builders Challenge, North America · Track: **AI for Good**.
