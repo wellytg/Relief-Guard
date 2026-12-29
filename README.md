@@ -53,6 +53,7 @@
 ## Submission overview
 
 - **Challenge:** IBM SkillsBuild AI Builders Challenge, North America · Track: **AI for Good**.
+- **Result:** submitted December 2026; did not place.
 - **Demo video (3:46):** https://youtu.be/hi6GXil3gSs
 - **Live demo:** https://relief-guard-app.2i526jq0pirj.us-south.codeengine.appdomain.cloud/
   - All demo messages, sites and reported scams are **simulated**, and phone numbers are fictional 555 numbers.
