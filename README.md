@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/IBM_Cloud-Code_Engine-1192e8?style=flat-square" alt="IBM Cloud Code Engine" />
   <img src="https://img.shields.io/badge/Presidio-PII_removal-24a148?style=flat-square" alt="Microsoft Presidio" />
   <img src="https://img.shields.io/badge/Ollama-local_Granite-525252?style=flat-square" alt="Ollama" />
-  <img src="https://img.shields.io/badge/tests-308_passed-24a148?style=flat-square" alt="308 tests passed" />
+  <img src="https://img.shields.io/badge/tests-333_passed-24a148?style=flat-square" alt="333 tests passed" />
 </p>
 
 <p align="center">
@@ -201,7 +201,7 @@ The verdict bands are 0–30 SCAM, 31–60 SUSPICIOUS and 61–100 LIKELY LEGITI
 | Weather | National Weather Service API (`api.weather.gov`) | Live alerts and alert areas, with no key |
 | Link checks | `requests`, `python-whois`, `tldextract` | Redirects, domain age, look-alike hosts; refuses private network addresses |
 | ZIP lookup | `pgeocode`, with Nominatim as fallback | Offline ZIP-to-location |
-| Tests | `pytest` | 308 tests, offline by default |
+| Tests | `pytest` | 333 tests. 3 need Granite running (Ollama or watsonx.ai); the rest run offline |
 
 ## Quick start
 
@@ -217,7 +217,7 @@ python -m ui.app                            # http://127.0.0.1:7860
 Set `GRADIO_SERVER_PORT=7865` if port 7860 is busy. To run the tests:
 
 ```bash
-pytest -q                                   # 308 passed, 10 skipped (live watsonx checks)
+pytest -q                                   # 333 passed, 10 skipped (live watsonx checks), with Ollama running
 ```
 
 ### IBM Cloud Code Engine with watsonx.ai
@@ -285,7 +285,7 @@ core/        gate1_extractor, gate2_model, gate3_scorer, pipeline (the three gat
 ui/          app (entry point, /health), resident_view, coordinator_view, suggest_view,
              site_manager, suggestions, map_builder, weather_feed, flood_zones, geocoder, theme.css
 data/        demo inputs, simulated sites and archive, verified_orgs, flood-zone overlays, Granite cache
-tests/       308 tests (gates, pipeline, UI rendering, checks, deployment image)
+tests/       333 tests (gates, pipeline, UI rendering, checks, deployment image)
 docs/        ADD_ONS.md (API and embedding), screenshots/
 PLAN.md      original build plan from the IBM Bob planning phase
 Dockerfile   container for IBM Cloud Code Engine
