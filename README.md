@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://relief-guard-app.2i526jq0pirj.us-south.codeengine.appdomain.cloud/"><img src="https://img.shields.io/badge/live_demo-IBM_Cloud_Code_Engine-0f62fe?style=flat-square" alt="Live demo" /></a>
+  <a href="https://youtu.be/hi6GXil3gSs"><img src="https://img.shields.io/badge/demo_video-YouTube_3%3A46-ff0000?style=flat-square" alt="Demo video" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-17130C?style=flat-square" alt="Licence: MIT" /></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-2F6F9E?style=flat-square" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Gradio-6-F97316?style=flat-square" alt="Gradio 6" />
@@ -52,11 +53,12 @@
 ## Submission overview
 
 - **Challenge:** IBM SkillsBuild AI Builders Challenge, North America · Track: **AI for Good**.
+- **Demo video (3:46):** https://youtu.be/hi6GXil3gSs
 - **Live demo:** https://relief-guard-app.2i526jq0pirj.us-south.codeengine.appdomain.cloud/
   - All demo messages, sites and reported scams are **simulated**, and phone numbers are fictional 555 numbers.
   - The first visit after a quiet spell can take up to a minute while the app wakes up.
 - **IBM AI at runtime:** IBM Granite `ibm/granite-4-h-small` on **watsonx.ai** (online); `granite4:tiny-h` on Ollama (local, no key).
-- **Built with:** IBM Bob (plan and first build), IBM Granite (later code changes), and Claude (prompts, review, tests, text). See [Built with IBM Bob and Granite](#built-with-ibm-bob-and-granite).
+- **Built with:** IBM Bob (plan and first build), IBM Granite (later code changes), and Claude (prompts, review, tests, text). Claude and ChatGPT helped draft the presentation slides. See [Built with IBM Bob and Granite](#built-with-ibm-bob-and-granite).
 - **Health check:** `GET /health` returns which PII model and which Granite backend are live, for example `PII: large model | Granite: watsonx OK, checked 22:42`. The time is UTC.
 
 ## The problem
@@ -269,6 +271,7 @@ The table says which tool did what. Each pull request logs this per change.
 | **IBM Bob** | **Planned the project:** the brainstorm, the pivot from a food-bank finder to disaster scams, and the build plan in `PLAN.md`, including the three-gate pipeline above.<br>**Built the first version:** the three gates (`core/gate1_extractor.py`, `core/gate2_model.py`, `core/gate3_scorer.py`), the Ollama and watsonx.ai backends, the permission gate (`apply_status_change()`), the map, `core/check_granite.py` and the core `pytest` suite. |
 | **IBM Granite** (`granite4:small-h` and `granite4:tiny-h`, run locally through Ollama) | After Bob's tokens ran out, the challenge mentors approved IBM Granite for the remaining work. Granite wrote the code for every later change from written prompts:<br>• the suggestion queue and last check-in display;<br>• scam types and next steps, callback and link checks, the scam archive and "What do I do now?";<br>• the example picker, the smaller and full model images, the watsonx self-check and `/health`;<br>• the accessibility changes. |
 | **Claude** (Anthropic, via Claude Code) | **Granite's prompts:** wrote them and reviewed each result, sending Granite back when it was wrong.<br>**Tests:** wrote the acceptance tests.<br>**Text:** wrote the Ready.gov summary, the scam-advice wording, the simulated archive, the example messages and **the prose of this README**.<br>**By hand:** made the Dockerfile and requirements edits, plus a few small repairs, each logged as Claude's. |
+| **ChatGPT** (OpenAI) | Helped draft the presentation slides, alongside Claude. |
 | **Wellington (Will) Gwavava** | Chose the problem, made every product decision, tested the app, and deployed it on IBM Cloud. |
 
 ## Repository structure
