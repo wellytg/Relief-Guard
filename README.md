@@ -29,7 +29,7 @@
 |---|---|
 | **Live app** | https://relief-guard-app.2i526jq0pirj.us-south.codeengine.appdomain.cloud/ |
 | **Deck (PDF)** | [docs/deck/ReliefGuard_Deck.pdf](docs/deck/ReliefGuard_Deck.pdf) |
-| **Demo video** | Coming soon |
+| **Demo video** | https://youtu.be/hi6GXil3gSs (3:46) |
 
 ## See it in action
 
